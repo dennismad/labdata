@@ -141,3 +141,38 @@ class Sample(Base):
     properties: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
 
     file: Mapped[RawFile] = relationship(back_populates="samples")
+
+
+class Extraction(Base):
+    """A summary or derived-data blob produced by an extractor.
+
+    One row per (file, extractor, version). Old versions stick around
+    so an extractor's shape can evolve without losing history.
+    """
+
+    __tablename__ = "extractions"
+    __table_args__ = (
+        UniqueConstraint("file_id", "extractor", "version", name="uq_extractions_file_ext_ver"),
+        Index("ix_extractions_file_id", "file_id"),
+        Index("ix_extractions_extractor", "extractor"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    file_id: Mapped[int] = mapped_column(
+        ForeignKey("raw_files.id", ondelete="CASCADE"), nullable=False
+    )
+    extractor: Mapped[str] = mapped_column(String(100), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    headline: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    data: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    computed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    file: Mapped[RawFile] = relationship(back_populates="extractions")
+
+
+# Add the back-reference on RawFile now that Extraction exists.
+RawFile.extractions = relationship(  # type: ignore[attr-defined]
+    "Extraction", back_populates="file", cascade="all, delete-orphan"
+)

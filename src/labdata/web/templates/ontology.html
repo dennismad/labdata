@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Ontology browser &middot; LabData{% endblock %}
+{% block content %}
+<article class="ontology-browser">
+  <header class="browser-header">
+    <h1>Ontology browser</h1>
+    <p class="muted">
+      {{ total }} term{{ '' if total == 1 else 's' }}
+      {% if ontology %}in <strong>{{ ontology }}</strong>{% endif %}
+      &middot; <a href="/ontology">show all</a>
+    </p>
+  </header>
+
+  {% if ontologies|length > 1 %}
+  <nav class="ontology-tabs">
+    <a class="ontology-tab {% if not ontology %}active{% endif %}" href="/ontology">All</a>
+    {% for onto in ontologies %}
+      <a class="ontology-tab {% if ontology == onto %}active{% endif %}"
+         href="/ontology?ontology={{ onto }}">{{ onto }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+
+  {% if focused_term %}
+  <section class="term-focus">
+    <h2>
+      <strong>{{ focused_term.label }}</strong>
+      <em class="term-pill-id">{{ focused_term.ontology }}:{{ focused_term.term_id }}</em>
+    </h2>
+    {% if focused_term.definition %}
+      <p>{{ focused_term.definition }}</p>
+    {% endif %}
+    {% if focused_term.parent %}
+      <p>Parent:
+        <a class="term-pill term-pill-link"
+           href="/ontology?ontology={{ focused_term.ontology }}&amp;focus={{ focused_term.parent.term_id }}">
+          <strong>{{ focused_term.parent.label }}</strong>
+          <em class="term-pill-id">({{ focused_term.parent.ontology }}:{{ focused_term.parent.term_id }})</em>
+        </a>
+      </p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="term-list">
+    {% if terms %}
+      <table class="ontology-table">
+        <thead>
+          <tr>
+            <th>Label</th>
+            <th>Term ID</th>
+            <th>Parent</th>
+            <th>Definition</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in terms %}
+            <tr {% if focused_term and t.id == focused_term.id %}class="focused"{% endif %}>
+              <td>
+                <a class="term-pill term-pill-link"
+                   href="/ontology?ontology={{ t.ontology }}&amp;focus={{ t.term_id }}">
+                  <strong>{{ t.label }}</strong>
+                </a>
+              </td>
+              <td><code>{{ t.ontology }}:{{ t.term_id }}</code></td>
+              <td>
+                {% if t.parent %}
+                  <a class="term-pill term-pill-link"
+                     href="/ontology?ontology={{ t.parent.ontology }}&amp;focus={{ t.parent.term_id }}">
+                    <strong>{{ t.parent.label }}</strong>
+                  </a>
+                {% else %}&mdash;{% endif %}
+              </td>
+              <td class="definition-cell">
+                {% if t.definition %}
+                  <span title="{{ t.definition }}">{{ t.definition[:100] }}{% if t.definition|length > 100 %}&hellip;{% endif %}</span>
+                {% else %}<span class="muted">&mdash;</span>{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">No terms found. Try <code>labdata ontology load</code>.</p>
+    {% endif %}
+  </section>
+</article>
+{% endblock %}

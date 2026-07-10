@@ -11,7 +11,7 @@
       "key": "instrument_model",
       "jsonpath": "$.instrument.model",
       "type": "string",
-      "ontology_term": "PSI-MS:1000031"
+      "ontology_term": "PSI-MS:MS:1000031"
     },
     {
       "key": "instrument_vendor",

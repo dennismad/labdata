@@ -24,7 +24,7 @@ def test_xml_parser_extracts_instrument_model(tiny_mzml_path, mzml_config):
     by_key = {v.key: v for v in values}
     assert "instrument_model" in by_key
     assert by_key["instrument_model"].value == "Q Exactive Plus"
-    assert by_key["instrument_model"].ontology_term == "PSI-MS:1000031"
+    assert by_key["instrument_model"].ontology_term == "PSI-MS:MS:1000031"
 
 
 def test_xml_parser_extracts_acquired_at(tiny_mzml_path, mzml_config):

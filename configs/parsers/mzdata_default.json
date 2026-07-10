@@ -13,7 +13,7 @@
       "key": "instrument_model",
       "xpath": ".//*[local-name()='instrument']/*[local-name()='instrumentName']/text()",
       "type": "string",
-      "ontology_term": "PSI-MS:1000031"
+      "ontology_term": "PSI-MS:MS:1000031"
     },
     {
       "key": "ionization_type",
@@ -33,7 +33,7 @@
       "key": "ms_level",
       "xpath": ".//*[local-name()='spectrum'][1]//*[local-name()='cvParam'][@name='ms level']/@value",
       "type": "int",
-      "ontology_term": "PSI-MS:1000511"
+      "ontology_term": "PSI-MS:MS:1000511"
     },
     {
       "key": "sample_name",

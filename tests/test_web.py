@@ -64,7 +64,7 @@ def test_file_detail_page(client):
     assert response.status_code == 200
     assert "Q Exactive Plus" in response.text
     assert "Sample_42" in response.text
-    assert "PSI-MS:1000031" in response.text
+    assert "MS:1000031" in response.text
 
 
 def test_file_detail_404(client):

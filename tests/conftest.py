@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -51,6 +52,15 @@ def tiny_mzml_path() -> Path:
 @pytest.fixture
 def tiny_mzxml_path() -> Path:
     return FIXTURES_DIR / "tiny.mzXML"
+
+
+@pytest.fixture
+def isolated_mzml(tiny_mzml_path: Path, tmp_path: Path) -> Path:
+    """Copy the fixture mzML to a unique temp path so tests don't collide
+    on the unique content_hash constraint."""
+    target = tmp_path / "tiny.mzML"
+    shutil.copy(tiny_mzml_path, target)
+    return target
 
 
 @pytest.fixture

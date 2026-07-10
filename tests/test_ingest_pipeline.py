@@ -118,4 +118,4 @@ def test_ingest_creates_ontology_link(isolated_mzml: Path, configs, clean_db):
         model_meta = next(m for m in raw.metadata_entries if m.key == "instrument_model")
         assert model_meta.ontology_term is not None
         assert model_meta.ontology_term.ontology == "PSI-MS"
-        assert model_meta.ontology_term.term_id == "1000031"
+        assert model_meta.ontology_term.term_id == "MS:1000031"

@@ -57,13 +57,19 @@ class IngestResult:
 
 
 def ingest_file(
-    session: Session, path: Path, configs: dict[str, ParserConfigSpec]
+    session: Session,
+    path: Path,
+    configs: dict[str, ParserConfigSpec],
+    *,
+    run_extractions: bool = True,
 ) -> IngestResult:
     """Ingest a single file into the database.
 
     - Computes content hash; if seen, returns "duplicate".
     - Detects parser config; if no match, returns "no_config".
     - Parses, persists RawFile, FileMetadata, OntologyTerm, Sample, Instrument.
+    - If ``run_extractions`` is True (default), runs registered extractors
+      for the detected file format and persists the JSONB payload.
     - Returns an IngestResult.
     """
     try:
@@ -109,6 +115,16 @@ def ingest_file(
         config=config,
         values=values,
     )
+    if run_extractions:
+        try:
+            from labdata.extraction import get_extractors
+            from labdata.extraction.base import run_extractors
+
+            applicable = get_extractors(config.format)
+            if applicable:
+                run_extractors(session, raw_file, path, applicable)
+        except Exception:
+            log.exception("extraction phase failed for %s", path)
     return IngestResult(
         path,
         "ingested",
@@ -266,15 +282,20 @@ def ingest_path(
     *,
     recursive: bool = True,
     pattern: str = "*",
+    run_extractions: bool = True,
 ) -> list[IngestResult]:
     """Ingest a single file or every matching file in a directory."""
     configs = load_configs_from_dir(configs_dir)
     results: list[IngestResult] = []
     if path.is_file():
-        results.append(ingest_file(session, path, configs))
+        results.append(
+            ingest_file(session, path, configs, run_extractions=run_extractions)
+        )
     elif path.is_dir():
         iterator = path.rglob(pattern) if recursive else path.glob(pattern)
         for p in sorted(iterator):
             if p.is_file():
-                results.append(ingest_file(session, p, configs))
+                results.append(
+                    ingest_file(session, p, configs, run_extractions=run_extractions)
+                )
     return results

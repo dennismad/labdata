@@ -19,10 +19,12 @@ app = typer.Typer(
 db_app = typer.Typer(help="Database management commands.", no_args_is_help=True)
 ingest_app = typer.Typer(help="Ingestion commands.", no_args_is_help=True)
 ontology_app = typer.Typer(help="Ontology management commands.", no_args_is_help=True)
+extract_app = typer.Typer(help="Extraction commands (run data extractors over files).", no_args_is_help=True)
 
 app.add_typer(db_app, name="db")
 app.add_typer(ingest_app, name="ingest")
 app.add_typer(ontology_app, name="ontology")
+app.add_typer(extract_app, name="extract")
 
 
 @app.callback()
@@ -121,6 +123,7 @@ def ingest_run(
     path: Path = typer.Argument(..., help="File or directory to ingest."),
     pattern: str = typer.Option("*", "--pattern", "-p", help="Glob pattern for directory mode."),
     recursive: bool = typer.Option(True, "--recursive/--no-recursive", help="Recurse into subdirectories."),
+    no_extract: bool = typer.Option(False, "--no-extract", help="Skip running data extractors after ingest."),
 ) -> None:
     """Ingest raw data files into the database."""
     from rich.console import Console
@@ -138,7 +141,12 @@ def ingest_run(
 
     with console.status("Ingesting..."), session_scope() as session:
         results = ingest_path(
-            session, path, settings.parsers_dir, recursive=recursive, pattern=pattern
+            session,
+            path,
+            settings.parsers_dir,
+            recursive=recursive,
+            pattern=pattern,
+            run_extractions=not no_extract,
         )
 
     table = Table(title=f"Ingested from {path}")
@@ -155,6 +163,99 @@ def ingest_run(
         counts[r.status] = counts.get(r.status, 0) + 1
     summary = ", ".join(f"{k}={v}" for k, v in sorted(counts.items()))
     console.print(f"[bold]Summary:[/bold] {summary or 'no files matched'}")
+
+
+@extract_app.command("run")
+def extract_run(
+    file_id: int | None = typer.Argument(None, help="Specific file id to re-extract. Omit with --all."),
+    all_files: bool = typer.Option(False, "--all", help="Run extractors on every ingested file."),
+    bump: bool = typer.Option(False, "--bump", help="Increment the extractor version (don't overwrite in place)."),
+    extractor: str | None = typer.Option(None, "--extractor", "-e", help="Run only this named extractor."),
+    file_format: str | None = typer.Option(None, "--format", "-f", help="Limit --all to one file format."),
+) -> None:
+    """Run data extractors on one file or every file."""
+    from rich.console import Console
+    from rich.table import Table
+
+    from labdata.db.models import RawFile
+    from labdata.db.session import session_scope
+    from labdata.extraction import available_extractors, get_extractors
+    from labdata.extraction.base import run_extractors
+
+    if file_id is None and not all_files:
+        typer.echo("Provide a file_id or pass --all.", err=True)
+        raise typer.Exit(code=1)
+
+    console = Console()
+    extractors = available_extractors()
+    if not extractors:
+        typer.echo(
+            "No extractors registered. (Concrete extractors land in v0.3 phase 2.)",
+            err=True,
+        )
+        raise typer.Exit(code=1)
+
+    if extractor:
+        extractors = [e for e in extractors if e.name == extractor]
+        if not extractors:
+            typer.echo(f"No extractor named {extractor!r}.", err=True)
+            raise typer.Exit(code=1)
+
+    with session_scope() as session:
+        if file_id is not None:
+            raw = session.get(RawFile, file_id)
+            if raw is None:
+                typer.echo(f"No file with id {file_id}.", err=True)
+                raise typer.Exit(code=1)
+            targets = [raw]
+        else:
+            q = session.query(RawFile)
+            if file_format:
+                q = q.filter(RawFile.file_format == file_format)
+            targets = q.order_by(RawFile.id).all()
+
+        table = Table(title="Extraction run")
+        table.add_column("File", style="cyan", justify="right")
+        table.add_column("Format", style="white")
+        table.add_column("Extractor", style="yellow")
+        table.add_column("Headline", style="green")
+        table.add_column("Version", justify="right")
+        total = 0
+        for raw in targets:
+            path = Path(raw.path)
+            for ex in get_extractors(raw.file_format):
+                if extractor and ex.name != extractor:
+                    continue
+                results = run_extractors(session, raw, path, [ex], bump=bump)
+                for r in results:
+                    table.add_row(
+                        str(raw.id),
+                        raw.file_format,
+                        r.extractor,
+                        r.headline or "",
+                        str(r.version),
+                    )
+                    total += 1
+        console.print(table)
+        console.print(f"[bold]Wrote {total} extraction row(s).[/bold]")
+
+
+@extract_app.command("list")
+def extract_list() -> None:
+    """List all registered extractors."""
+    from rich.console import Console
+    from rich.table import Table
+
+    from labdata.extraction import available_extractors
+
+    console = Console()
+    table = Table(title="Registered extractors")
+    table.add_column("Name", style="cyan")
+    table.add_column("Version", justify="right")
+    table.add_column("Applies to", style="yellow")
+    for e in available_extractors():
+        table.add_row(e.name, str(e.version), ", ".join(e.file_formats))
+    console.print(table)
 
 
 def main() -> None:

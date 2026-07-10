@@ -52,7 +52,29 @@
             </td>
             <td>
               {% if m.ontology_term %}
-                <span class="term-pill" title="{{ m.ontology_term.label }}">{{ m.ontology_term.ontology }}:{{ m.ontology_term.term_id }}</span>
+                <details class="term-details">
+                  <summary class="term-pill">
+                    <strong>{{ m.ontology_term.label }}</strong>
+                    <em class="term-pill-id">({{ m.ontology_term.ontology }}:{{ m.ontology_term.term_id }})</em>
+                  </summary>
+                  <div class="term-popover">
+                    {% if m.ontology_term.definition %}
+                      <p>{{ m.ontology_term.definition }}</p>
+                    {% else %}
+                      <p class="muted"><em>No definition available.</em></p>
+                    {% endif %}
+                    {% if m.ontology_term.parent %}
+                      <p>Parent:
+                        <a class="term-pill term-pill-link"
+                           href="/ontology?ontology={{ m.ontology_term.ontology }}&amp;focus={{ m.ontology_term.term_id }}">
+                          <strong>{{ m.ontology_term.parent.label }}</strong>
+                          <em class="term-pill-id">({{ m.ontology_term.parent.ontology }}:{{ m.ontology_term.parent.term_id }})</em>
+                        </a>
+                      </p>
+                    {% endif %}
+                    <p><a href="/ontology?ontology={{ m.ontology_term.ontology }}">Browse {{ m.ontology_term.ontology }} &rarr;</a></p>
+                  </div>
+                </details>
               {% else %}&mdash;{% endif %}
             </td>
           </tr>

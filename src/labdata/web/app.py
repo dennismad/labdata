@@ -11,6 +11,7 @@ from labdata.config.settings import get_settings
 from labdata.db.session import get_session_factory
 from labdata.web.deps import STATIC_DIR
 from labdata.web.routes import files as files_routes
+from labdata.web.routes import ontology as ontology_routes
 from labdata.web.routes import search as search_routes
 
 log = logging.getLogger(__name__)
@@ -36,6 +37,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(search_routes.router)
     app.include_router(files_routes.router)
+    app.include_router(ontology_routes.router)
     if STATIC_DIR.exists():
         app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
     return app

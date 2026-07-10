@@ -127,12 +127,38 @@ code {
 
 .term-pill {
   display: inline-block;
-  padding: 0.1rem 0.4rem;
+  padding: 0.15rem 0.45rem;
   border-radius: 3px;
   background: var(--pill);
   color: var(--pill-text);
   font-size: 0.8rem;
+  text-decoration: none;
+  border: 1px solid transparent;
 }
+.term-pill strong { color: var(--pill-text); font-weight: 600; }
+.term-pill .term-pill-id { color: var(--muted); margin-left: 0.25rem; font-style: normal; font-size: 0.75rem; }
+.term-pill-link:hover { border-color: var(--accent); text-decoration: none; }
+details.term-details { display: inline-block; }
+details.term-details > summary { list-style: none; cursor: pointer; }
+details.term-details > summary::-webkit-details-marker { display: none; }
+details.term-details[open] > summary { border-color: var(--accent); }
+details.term-details[open] .term-popover {
+  display: block;
+  position: relative;
+  z-index: 1;
+  margin-top: 0.5rem;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  box-shadow: var(--shadow);
+  max-width: 28rem;
+  color: var(--text);
+  font-size: 0.9rem;
+}
+details.term-details[open] .term-popover p { margin: 0 0 0.5rem 0; }
+details.term-details[open] .term-popover p:last-child { margin-bottom: 0; }
+details.term-details[open] .term-popover .muted { color: var(--muted); }
 
 .pagination { margin-top: 1rem; display: flex; gap: 1rem; align-items: center; justify-content: center; color: var(--muted); }
 .pagination a { padding: 0.25rem 0.5rem; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); }
@@ -155,3 +181,44 @@ code {
 
 .samples { list-style: none; padding: 0; }
 .samples li { padding: 0.25rem 0; }
+
+/* Ontology browser ------------------------------------------------------ */
+.ontology-browser .browser-header h1 { margin: 0 0 0.25rem 0; }
+.ontology-browser .browser-header p { margin: 0; }
+.ontology-tabs { display: flex; gap: 0.5rem; margin: 1rem 0; border-bottom: 1px solid var(--border); }
+.ontology-tab {
+  padding: 0.4rem 0.8rem;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+.ontology-tab:hover { color: var(--text); text-decoration: none; }
+.ontology-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.term-focus {
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1rem;
+}
+.term-focus h2 { margin: 0 0 0.5rem 0; font-size: 1rem; }
+.term-focus p { margin: 0.25rem 0; }
+.ontology-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.ontology-table th {
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 2px solid var(--border);
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.ontology-table td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.ontology-table tr.focused td { background: var(--accent-soft); }
+.ontology-table .definition-cell { color: var(--muted); max-width: 32rem; }

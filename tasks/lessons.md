@@ -58,3 +58,52 @@ Either register the namespace via `namespaces={"mzml": "..."}` and use
 `//mzml:instrumentModel`, OR use `local-name()` everywhere
 (`//*[local-name()='instrumentModel']`). The `local-name()` form is
 easier to copy between instruments and doesn't need to know the URI.
+
+## Ontology term reference format
+
+Parser configs reference ontology terms as `ontology_term` strings in
+the form `ONTOLOGY:FULL_TERM_ID` (split on the FIRST colon). The DB
+stores the ontology name and the term accession as separate columns,
+so the second part can itself contain a colon (e.g. PSI-MS term
+accessions look like `MS:1000031`).
+
+Right: `"ontology_term": "PSI-MS:MS:1000031"` (split → ontology
+`PSI-MS`, term_id `MS:1000031`).
+
+Wrong: `"ontology_term": "PSI-MS:1000031"` (split → ontology
+`PSI-MS`, term_id `1000031`, doesn't match the DB row whose term_id
+is `MS:1000031`). The pipeline then auto-creates a duplicate row
+with the wrong label — exactly the kind of data-hygiene issue that
+prompted the `get_or_create_term` design.
+
+The lesson: the parser config must use the *exact* term_id stored in
+the DB. The bundled `configs/parsers/*.json` files all use
+`PSI-MS:MS:...` accordingly.
+
+## ingest `_ontology_term_for` auto-creates with bad labels
+
+The pipeline's `_ontology_term_for` uses
+`get_or_create_term(..., label=value.key)` to upsert ontology rows.
+If a term with the correct (ontology, term_id) tuple already exists,
+its existing label is preserved — but if the tuple doesn't match
+(see the previous lesson), a new row is created with the metadata
+field's key (e.g. `instrument_model`) as the label, overwriting what
+the bundled ontology JSON would have provided.
+
+`labdata ontology load` *does* upsert and overwrite labels, so the
+issue is masked in the standard `docker compose up` flow (which runs
+`ontology load` before any ingest). Tests that don't load the
+ontology first, or that reference a term in a way the loader doesn't
+recognise, will see the wrong label on the web UI. The
+`tests/test_ontology_browser.py` test catches this; if you're
+changing the parser config or the loader, run that test.
+
+## rUF012 and class-level list defaults
+
+Ruff flags mutable default values on class attributes (RUF012) because
+they share state across instances. The `Extractor` base class
+deliberately declares `file_formats: list[str] = []` so subclasses can
+override it without an `__init__`. Add `RUF012` to the per-project
+`[tool.ruff.lint] ignore` list rather than annotating with `ClassVar`
+or overriding `__init__` just to satisfy the linter — the design is
+intentional.
