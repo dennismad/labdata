@@ -49,6 +49,38 @@ search and detail UI.
   extractor is small, transparent, and inspectable. We extract *summaries*
   and *counts*, not the full data tables.
 
+## Decisions (locked in)
+
+1. **`version` is required on every extraction.** When the shape of an
+   extractor's output changes, the extractor bumps its own version number.
+   `UNIQUE (file_id, extractor, version)` means old and new outputs
+   coexist in the table; the `extractor` registry always reads the
+   *current* version when refreshing. The CLI's `labdata extract` command
+   takes `--bump` to force a new version (otherwise it overwrites the
+   same version in place).
+2. **mzML-based extractors stream with `lxml.iterparse` from day one.**
+   Real mzML files are large. The spectrum_stats extractor computes
+   base peak, mass range, RT range, MS-level counts, and precursor m/z
+   range in a single pass and never holds the whole tree in memory. The
+   mzML *parser config* (metadata extraction) keeps the current
+   load-everything behaviour — that's small — but the *extractor* does
+   not. This was previously a "should we?" question; it's now a
+   requirement.
+3. **One default "headline" per format, declared by the extractor.**
+   Each extractor returns a `headline` value (label + formatted string)
+   in addition to the JSON payload, and the search page renders that
+   headline in its Summary column. Examples:
+   - mzML spectrum_stats: `2,134 spectra · base peak 4.2e7`
+   - mzIdentML peptide_id_summary: `312 proteins · 1,805 peptides`
+   - FCS fcs_summary: `10,000 events · 4 parameters`
+4. **Per-tenant extractors: deferred, but architecture should not
+   preclude it.** The registry stays a process-wide singleton for v1,
+   but the function that picks which extractors to run takes the `file`
+   (and, when we add tenants, the user) as input. We don't bake in a
+   hard-coded "always run every extractor on every file" loop. A future
+   "lab overrides" feature should be a 50-line addition, not a
+   refactor. (Tracked below as a future work item; not in v0.3.)
+
 ## Schema additions
 
 ```sql
@@ -56,7 +88,8 @@ CREATE TABLE extractions (
     id            SERIAL PRIMARY KEY,
     file_id       INTEGER NOT NULL REFERENCES raw_files(id) ON DELETE CASCADE,
     extractor     VARCHAR(100) NOT NULL,    -- e.g. "spectrum_stats"
-    version       INTEGER NOT NULL DEFAULT 1, -- bump if the shape changes
+    version       INTEGER NOT NULL DEFAULT 1, -- bump on shape changes (Decision 1)
+    headline      VARCHAR(200),              -- short label for the search page (Decision 3)
     data          JSONB NOT NULL,
     computed_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (file_id, extractor, version)
@@ -77,28 +110,34 @@ The GIN index is the important one — it lets us write queries like
 ```
 extraction/
   __init__.py
-  base.py        # Extractor protocol + register_extractor / run_extractors
-  spectrum_stats.py       # mzML/mzXML/mzData/imzML: counts, base peak, ranges
+  base.py        # Extractor protocol, headline, register_extractor, run_extractors
+  spectrum_stats.py       # mzML/mzXML/mzData/imzML: counts, base peak, ranges (streaming)
   mgf_summary.py          # MGF: peak count, charge distribution, m/z range
   peptide_id_summary.py   # mzIdentML: protein/peptide counts, modifications
   mztab_summary.py        # mzTab: PRT/SML row counts, distinct accessions
   jcamp_summary.py        # JCAMP-DX: data point count, x/y ranges
   netcdf_summary.py       # netCDF: scan count, RT range
   fcs_summary.py          # FCS: event count, parameter names
-  registry.py             # maps (file_format, extractor_name) -> function
+  registry.py             # maps (file_format, extractor_name) -> Extractor
 ```
 
-Each extractor is a function:
+Each extractor is a class implementing a small protocol:
 
 ```python
-def spectrum_stats(path: Path) -> dict:
-    """Return a dict that will be stored as JSONB."""
-    ...
+class Extractor(Protocol):
+    name: str
+    version: int               # bump on shape change (Decision 1)
+
+    def applies_to(self, file_format: str) -> bool: ...
+    def headline(self, data: dict) -> str: ...   # for the search page (Decision 3)
+    def extract(self, path: Path) -> dict: ...  # returns the JSONB payload
 ```
 
-A central registry maps a `(file_format, extractor_name)` tuple to the
-function. The ingest pipeline runs every extractor registered for the
-detected file's format. The CLI accepts `--extractors` to pick a subset.
+The registry maps `file_format -> list[Extractor]`. The pipeline asks
+"which extractors apply to this file's format?" and runs them. Per-tenant
+overrides (Decision 4, deferred) will slot in here: the registry's lookup
+function will eventually take a `user_or_lab` argument and apply a
+filter, but the interface doesn't change.
 
 ## What to extract per format
 
@@ -123,8 +162,9 @@ question becomes a JSONB containment query.
 ## UI changes
 
 ### Search page
-- New "Summary" column showing the headline extracted value for each file
-  (e.g. `2,134 spectra · 312 proteins identified`).
+- New "Summary" column showing the **headline** value (Decision 3) for
+  each file, rendered as a single short string. The headline comes from
+  the extractor; different formats have different headlines.
 - New facet filter: "Has base peak > N" (numeric range slider against the
   JSONB value). Driven by HTMX against a new `/search/extraction-facets`
   endpoint.
@@ -185,21 +225,23 @@ shouldn't wait.
 - ~50 lines of templates + 1 new route. 1 test.
 
 ### Phase 1 — Extraction table and registry
-- Alembic migration for `extractions`.
-- Extractor protocol + registry.
-- Re-run command: `labdata extract <file_id>`.
+- Alembic migration for `extractions` (with `version`, `headline` columns).
+- `Extractor` protocol with `name`, `version`, `applies_to`, `headline`, `extract`.
+- Registry + `labdata extract` command (with `--bump` to force a new version).
 - Extend `ingest run` to also run registered extractors.
 - ~150 lines, ~3 tests.
 
 ### Phase 2 — Per-format extractors
 - One extractor per format, listed in the table above.
-- Each is a small function with a unit test against the fixture.
+- **`spectrum_stats` for mzML/mzXML/mzData/imzML streams with `lxml.iterparse`** (Decision 2) — single pass, no full DOM load.
+- Each is a small class with a unit test against the fixture.
 - ~500 lines total across all extractors, ~10 tests.
 
 ### Phase 3 — UI: search "Summary" column + facet
 - HTMX endpoint that returns extractions for the current filter set.
 - New facet on the search page.
 - New "Extractions" section on the file detail page.
+- Each extractor's `headline()` is rendered in the search Summary column (Decision 3).
 - ~200 lines, ~2 tests.
 
 ### Phase 4 — Polish
@@ -210,21 +252,32 @@ shouldn't wait.
 Total estimate: ~900 lines of code + ~17 new tests. The bulk of the work
 is Phase 2 (the per-format extractors) and Phase 3 (the UI).
 
-## Open questions
+## Open / deferred questions
 
-1. **Versioning.** Should `version` be required on every extraction so we
-   can re-run with a new shape? I lean yes — it's free, and it makes
-   "this extraction was computed with the old code" visible.
-2. **Per-tenant extractors.** For a multi-lab deployment, do we want
-   different extractors enabled per lab? Probably yes eventually; not for
-   v1.
-3. **Streaming for huge files.** mzML with 100k spectra will be slow to
-   load into lxml. The same `iterparse` switch we deferred in Phase 0
-   becomes pressing here. Should we make extractors streaming from day
-   one? My recommendation: yes for the spectrum_stats extractor, because
-   computing base peak / mass range / RT range is one pass and would be
-   measurably faster as a stream.
-4. **What goes in the "Summary" column on the search page?** The most
-   useful per format varies. mzML: `N spectra · base peak X`. mzIdentML:
-   `M proteins`. FCS: `K events`. Either pick a default per format or
-   show the first key with the right unit.
+These were considered during planning. Decisions are captured in
+[Decisions (locked in)](#decisions-locked-in) above; the items below
+remain open or were deferred to a later version.
+
+| # | Question | Status |
+|---|---|---|
+| 1 | Required `version` on every extraction, bump on shape change | **Decided: yes** |
+| 2 | Stream mzML extractors with `lxml.iterparse` from day one | **Decided: yes** |
+| 3 | Per-format "headline" for the search Summary column | **Decided: declared per extractor, rendered in the column** |
+| 4 | Per-tenant / per-lab extractor enablement | **Deferred.** Not in v0.3. The registry's lookup function will be a single point we can extend later; the rest of the code shouldn't need to change. Tracked as a future work item below. |
+
+### Future work (not in v0.3)
+
+- **Per-tenant extractors** (deferred per #4). When the user base grows
+  past one lab, the registry lookup will take a `lab_id` and consult a
+  per-lab `extractor_overrides` table. Tracked for a future minor
+  release; estimate: 50–100 lines + a migration + a small admin UI.
+- **Cross-file aggregations.** The schema and indexes already support
+  "median base peak across Q Exactive runs" via SQL aggregates, but
+  the v0.3 UI doesn't ship a dashboard view. Likely a separate work
+  item (read-only analytics view).
+- **Streaming for the metadata parser too.** We keep the load-everything
+  XML parser for `parser_config` because mzML metadata is small. If
+  someone runs into a 5GB mzML whose metadata block is also large, the
+  same `iterparse` switch is available; not in v0.3 scope.
+- **Rescoring / FDR / protein inference.** Explicitly out of scope.
+  Extractors report what's in the file; they don't re-derive.
