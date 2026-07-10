@@ -1,0 +1,42 @@
+<table class="results-table">
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Path</th>
+      <th>Instrument</th>
+      <th>Format</th>
+      <th>Acquired</th>
+      <th>Sample</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for f in files %}
+      <tr>
+        <td><a href="/files/{{ f.id }}">#{{ f.id }}</a></td>
+        <td class="path" title="{{ f.path }}">{{ f.path.split('/')[-1] }}</td>
+        <td>{% if f.instrument %}{{ f.instrument.vendor }} &middot; {{ f.instrument.model }}{% else %}&mdash;{% endif %}</td>
+        <td>{{ f.file_format }}</td>
+        <td>{{ f.acquired_at | format_dt }}</td>
+        <td>
+          {% for s in f.samples %}
+            <span class="sample-tag">{{ s.name }}</span>
+          {% endfor %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="empty">No files match the current filters.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% if page_count > 1 %}
+  <nav class="pagination">
+    {% if page > 1 %}
+      <a href="?{% for k, v in request.query_params.items() %}{% if k != 'page' %}{{ k }}={{ v }}&{% endif %}{% endfor %}page={{ page - 1 }}">&laquo; Prev</a>
+    {% endif %}
+    <span>Page {{ page }} of {{ page_count }}</span>
+    {% if page < page_count %}
+      <a href="?{% for k, v in request.query_params.items() %}{% if k != 'page' %}{{ k }}={{ v }}&{% endif %}{% endfor %}page={{ page + 1 }}">Next &raquo;</a>
+    {% endif %}
+  </nav>
+{% endif %}

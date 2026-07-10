@@ -1,0 +1,47 @@
+{
+  "id": "mzxml_default",
+  "description": "Generic mzXML metadata extraction. The historical predecessor of mzML, still in use by some pipelines.",
+  "format": "mzXML",
+  "format_parser": "xml",
+  "detection": {
+    "extensions": [".mzXML", ".mzxml"],
+    "magic_bytes": "<?xml"
+  },
+  "root_xpath": "//*[local-name()='mzXML']",
+  "fields": [
+    {
+      "key": "instrument_model",
+      "xpath": ".//*[local-name()='msInstrument']/*[local-name()='msModel']/@value",
+      "type": "string"
+    },
+    {
+      "key": "instrument_vendor",
+      "xpath": ".//*[local-name()='msInstrument']/*[local-name()='msManufacturer']/@value",
+      "type": "string"
+    },
+    {
+      "key": "instrument_ionization",
+      "xpath": ".//*[local-name()='msInstrument']/*[local-name()='msIonisation']/@value",
+      "type": "string"
+    },
+    {
+      "key": "acquired_at",
+      "xpath": ".//*[local-name()='msRun']/@startTime",
+      "type": "datetime"
+    },
+    {
+      "key": "scan_count",
+      "xpath": ".//*[local-name()='msRun']/@scanCount",
+      "type": "int"
+    },
+    {
+      "key": "ionization_polarity",
+      "xpath": ".//*[local-name()='scan'][1]/@polarity",
+      "type": "string",
+      "value_map": {
+        "+": "positive",
+        "-": "negative"
+      }
+    }
+  ]
+}

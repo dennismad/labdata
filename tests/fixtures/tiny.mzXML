@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mzXML xmlns="http://sashimi.sourceforge.net/schema_revision/mzXML_3.2">
+  <msRun scanCount="1" startTime="2026-04-22T09:15:30Z">
+    <parentFile fileName="raw_data.d" fileType="RAWData" fileSha1="abc123"/>
+    <msInstrument>
+      <msManufacturer category="msManufacturer" value="Waters"/>
+      <msModel category="msModel" value="Xevo G2-XS"/>
+      <msIonisation category="msIonisation" value="nanoelectrospray"/>
+      <msMassAnalyzer category="msMassAnalyzer" value="quadrupole"/>
+      <msDetector category="msDetector" value="microchannel plate"/>
+    </msInstrument>
+    <dataProcessing>
+      <software type="conversion" name="msconvert" version="4.0"/>
+    </dataProcessing>
+    <scan num="1" msLevel="1" peaksCount="0" polarity="+" retentionTime="PT0.5S">
+      <peaks precision="32" byteOrder="network" pairOrder="m/z-int">AAAA</peaks>
+    </scan>
+  </msRun>
+</mzXML>

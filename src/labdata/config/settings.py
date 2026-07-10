@@ -1,0 +1,51 @@
+"""Application settings loaded from environment variables."""
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+        env_prefix="labdata_",
+    )
+
+    database_url: str = Field(
+        default="postgresql+psycopg://labdata:labdata@localhost:5433/labdata",
+        description="SQLAlchemy database URL",
+    )
+
+    storage_root: Path = Field(
+        default=Path("/var/lib/labdata/files"),
+        description="Directory where raw data files are stored",
+    )
+
+    configs_dir: Path = Field(
+        default=Path("./configs"),
+        description="Directory containing parser and ontology configs",
+    )
+
+    web_host: str = "0.0.0.0"
+    web_port: int = 8000
+
+    log_level: str = "INFO"
+
+    @property
+    def parsers_dir(self) -> Path:
+        return self.configs_dir / "parsers"
+
+    @property
+    def ontologies_dir(self) -> Path:
+        return self.configs_dir / "ontologies"
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()

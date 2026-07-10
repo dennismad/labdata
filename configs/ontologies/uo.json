@@ -1,0 +1,79 @@
+{
+  "ontology": "UO",
+  "source": "https://www.ebi.ac.uk/ols/ontologies/uo",
+  "description": "Curated subset of the Units Ontology for units commonly used in mass spectrometry metadata.",
+  "terms": [
+    {
+      "term_id": "UO:0000010",
+      "label": "second",
+      "parent": "UO:0000001",
+      "definition": "The SI base unit of time."
+    },
+    {
+      "term_id": "UO:0000033",
+      "label": "minute",
+      "parent": "UO:0000001",
+      "definition": "A unit of time equal to 60 seconds."
+    },
+    {
+      "term_id": "UO:0000031",
+      "label": "hour",
+      "parent": "UO:0000001",
+      "definition": "A unit of time equal to 3600 seconds."
+    },
+    {
+      "term_id": "UO:0000001",
+      "label": "time unit",
+      "parent": null,
+      "definition": "A unit which is a standard measure of the duration of some event."
+    },
+    {
+      "term_id": "UO:0000018",
+      "label": "dalton",
+      "parent": "UO:0000006",
+      "definition": "A unit of mass equal to 1/12 the mass of a carbon-12 atom."
+    },
+    {
+      "term_id": "UO:0000006",
+      "label": "mass unit",
+      "parent": null,
+      "definition": "A unit which is a standard measure of the amount of matter."
+    },
+    {
+      "term_id": "UO:0000148",
+      "label": "mass charge ratio",
+      "parent": "UO:0000064",
+      "definition": "The dimensionless quantity formed by dividing mass by charge."
+    },
+    {
+      "term_id": "UO:0000064",
+      "label": "ratio unit",
+      "parent": null,
+      "definition": "A dimensionless unit which is a standard measure of a ratio."
+    },
+    {
+      "term_id": "UO:0000021",
+      "label": "hertz",
+      "parent": "UO:0000045",
+      "definition": "The SI unit of frequency."
+    },
+    {
+      "term_id": "UO:0000045",
+      "label": "frequency unit",
+      "parent": null,
+      "definition": "A unit which is a standard measure of the frequency of an event."
+    },
+    {
+      "term_id": "UO:0000269",
+      "label": "electronvolt",
+      "parent": "UO:0000046",
+      "definition": "A unit of energy equal to the energy acquired by an electron moving through a potential difference of one volt."
+    },
+    {
+      "term_id": "UO:0000046",
+      "label": "energy unit",
+      "parent": null,
+      "definition": "A unit which is a standard measure of the amount of work done."
+    }
+  ]
+}

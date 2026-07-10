@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Search &middot; LabData{% endblock %}
+{% block content %}
+<div class="layout">
+  <aside class="facets">
+    <h2>Filters</h2>
+    <form id="search-form" method="get" action="/" hx-get="/search/partial" hx-target="#results" hx-trigger="change, keyup delay:300ms from:input[name=q]" hx-push-url="true">
+
+      <label>Search
+        <input type="search" name="q" value="{{ q }}" placeholder="metadata value..." autofocus>
+      </label>
+
+      <fieldset>
+        <legend>Instrument</legend>
+        <select name="instrument_id">
+          <option value="">All</option>
+          {% for inst in facets.instruments %}
+            <option value="{{ inst.id }}" {% if filters.instrument_id == inst.id %}selected{% endif %}>
+              {{ inst.vendor }} &middot; {{ inst.model }}
+            </option>
+          {% endfor %}
+        </select>
+      </fieldset>
+
+      <fieldset>
+        <legend>Format</legend>
+        <select name="file_format">
+          <option value="">All</option>
+          {% for fmt, count in facets.formats %}
+            <option value="{{ fmt }}" {% if filters.file_format == fmt %}selected{% endif %}>{{ fmt }} ({{ count }})</option>
+          {% endfor %}
+        </select>
+      </fieldset>
+
+      <fieldset>
+        <legend>Acquired</legend>
+        <input type="date" name="acquired_from" value="{{ filters.acquired_from and filters.acquired_from.date() or '' }}">
+        <input type="date" name="acquired_to" value="{{ filters.acquired_to and filters.acquired_to.date() or '' }}">
+      </fieldset>
+
+      <fieldset>
+        <legend>Ontology term</legend>
+        <select name="ontology_term_id">
+          <option value="">All</option>
+          {% for term, count in facets.terms %}
+            <option value="{{ term.id }}" {% if filters.ontology_term_id == term.id %}selected{% endif %}>
+              {{ term.ontology }}:{{ term.term_id }} &middot; {{ term.label }} ({{ count }})
+            </option>
+          {% endfor %}
+        </select>
+      </fieldset>
+
+      <noscript>
+        <button type="submit">Apply</button>
+      </noscript>
+    </form>
+  </aside>
+
+  <section class="results">
+    <header class="results-header">
+      <h1>{{ total }} file{% if total != 1 %}s{% endif %}</h1>
+    </header>
+    <div id="results">
+      {% include "_results.html" %}
+    </div>
+  </section>
+</div>
+{% endblock %}

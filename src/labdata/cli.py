@@ -1,0 +1,165 @@
+"""LabData CLI entrypoint."""
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+import typer
+
+from labdata import __version__
+
+app = typer.Typer(
+    name="labdata",
+    help="Laboratory raw data ingestion, metadata enrichment, and search.",
+    no_args_is_help=True,
+    rich_markup_mode="rich",
+)
+
+db_app = typer.Typer(help="Database management commands.", no_args_is_help=True)
+ingest_app = typer.Typer(help="Ingestion commands.", no_args_is_help=True)
+ontology_app = typer.Typer(help="Ontology management commands.", no_args_is_help=True)
+
+app.add_typer(db_app, name="db")
+app.add_typer(ingest_app, name="ingest")
+app.add_typer(ontology_app, name="ontology")
+
+
+@app.callback()
+def _root() -> None:
+    """LabData — laboratory raw data management."""
+
+
+@app.command()
+def version() -> None:
+    """Print version and exit."""
+    typer.echo(f"labdata {__version__}")
+
+
+def _run_alembic(args: list[str]) -> None:
+    """Run alembic as a subprocess so config loading is consistent."""
+    cmd = [sys.executable, "-m", "alembic", *args]
+    project_root = Path(__file__).resolve().parents[2]
+    raise typer.Exit(subprocess.call(cmd, cwd=project_root))
+
+
+@db_app.command("upgrade")
+def db_upgrade(revision: str = "head") -> None:
+    """Apply migrations (default: all the way to head)."""
+    typer.echo(f"Upgrading database to {revision}...")
+    _run_alembic(["upgrade", revision])
+
+
+@db_app.command("downgrade")
+def db_downgrade(revision: str = "-1") -> None:
+    """Roll back migrations (default: one step)."""
+    typer.echo(f"Downgrading database to {revision}...")
+    _run_alembic(["downgrade", revision])
+
+
+@db_app.command("stamp")
+def db_stamp(revision: str = "head") -> None:
+    """Stamp the database with a revision without running migrations."""
+    _run_alembic(["stamp", revision])
+
+
+@db_app.command("current")
+def db_current() -> None:
+    """Show the current migration revision."""
+    _run_alembic(["current"])
+
+
+@ontology_app.command("load")
+def ontology_load() -> None:
+    """Load (or refresh) all bundled ontology JSON files into the database."""
+    from rich.console import Console
+    from rich.table import Table
+
+    from labdata.config.settings import get_settings
+    from labdata.db.session import session_scope
+    from labdata.ontology.loader import load_all
+
+    console = Console()
+    settings = get_settings()
+    with session_scope() as session:
+        results = load_all(session, settings.ontologies_dir)
+    table = Table(title="Ontology terms loaded")
+    table.add_column("File", style="cyan")
+    table.add_column("Terms upserted", justify="right", style="green")
+    for name, count in results.items():
+        table.add_row(name, str(count))
+    console.print(table)
+
+
+@ontology_app.command("list")
+def ontology_list(ontology: str | None = None) -> None:
+    """List loaded ontology terms (optionally filtered by ontology name)."""
+    from rich.console import Console
+    from rich.table import Table
+
+    from labdata.db.models import OntologyTerm
+    from labdata.db.session import get_session_factory
+
+    console = Console()
+    factory = get_session_factory()
+    with factory() as session:
+        q = session.query(OntologyTerm)
+        if ontology:
+            q = q.filter(OntologyTerm.ontology == ontology)
+        rows = q.order_by(OntologyTerm.ontology, OntologyTerm.term_id).all()
+    table = Table(title="Ontology terms")
+    table.add_column("Ontology", style="cyan")
+    table.add_column("Term ID", style="yellow")
+    table.add_column("Label", style="white")
+    for r in rows:
+        table.add_row(r.ontology, r.term_id, r.label)
+    console.print(table)
+
+
+@ingest_app.command("run")
+def ingest_run(
+    path: Path = typer.Argument(..., help="File or directory to ingest."),
+    pattern: str = typer.Option("*", "--pattern", "-p", help="Glob pattern for directory mode."),
+    recursive: bool = typer.Option(True, "--recursive/--no-recursive", help="Recurse into subdirectories."),
+) -> None:
+    """Ingest raw data files into the database."""
+    from rich.console import Console
+    from rich.table import Table
+
+    from labdata.config.settings import get_settings
+    from labdata.db.session import session_scope
+    from labdata.ingest.pipeline import ingest_path
+
+    settings = get_settings()
+    console = Console()
+    if not path.exists():
+        typer.echo(f"Path does not exist: {path}", err=True)
+        raise typer.Exit(code=1)
+
+    with console.status("Ingesting..."), session_scope() as session:
+        results = ingest_path(
+            session, path, settings.parsers_dir, recursive=recursive, pattern=pattern
+        )
+
+    table = Table(title=f"Ingested from {path}")
+    table.add_column("Status", style="cyan")
+    table.add_column("Path", style="white")
+    table.add_column("File ID", justify="right", style="green")
+    table.add_column("Notes", style="yellow")
+    for r in results:
+        notes = r.error or r.skipped_reason or ""
+        table.add_row(r.status, str(r.path), str(r.file_id) if r.file_id else "-", notes)
+    console.print(table)
+    counts: dict[str, int] = {}
+    for r in results:
+        counts[r.status] = counts.get(r.status, 0) + 1
+    summary = ", ".join(f"{k}={v}" for k, v in sorted(counts.items()))
+    console.print(f"[bold]Summary:[/bold] {summary or 'no files matched'}")
+
+
+def main() -> None:
+    app()
+
+
+if __name__ == "__main__":
+    main()

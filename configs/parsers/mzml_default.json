@@ -1,0 +1,59 @@
+{
+  "id": "mzml_default",
+  "description": "Generic mzML metadata extraction. Works for any mzML-conformant file.",
+  "format": "mzML",
+  "format_parser": "xml",
+  "detection": {
+    "extensions": [".mzML", ".mzml"],
+    "magic_bytes": "<?xml"
+  },
+  "root_xpath": "//*[local-name()='mzML']",
+  "fields": [
+    {
+      "key": "instrument_model",
+      "xpath": ".//*[local-name()='instrumentConfiguration']//*[local-name()='cvParam'][@name='instrument model']/@value",
+      "type": "string",
+      "ontology_term": "PSI-MS:1000031"
+    },
+    {
+      "key": "acquired_at",
+      "xpath": ".//*[local-name()='run']/@startTimeStamp",
+      "type": "datetime"
+    },
+    {
+      "key": "ionization_polarity",
+      "xpath": ".//*[local-name()='spectrum'][1]//*[local-name()='cvParam'][@name='positive scan' or @name='negative scan']/@name",
+      "type": "string",
+      "value_map": {
+        "positive scan": "positive",
+        "negative scan": "negative"
+      }
+    },
+    {
+      "key": "ms_level",
+      "xpath": ".//*[local-name()='spectrum'][1]//*[local-name()='cvParam'][@name='ms level']/@value",
+      "type": "int",
+      "ontology_term": "PSI-MS:1000511"
+    },
+    {
+      "key": "sample_name",
+      "xpath": ".//*[local-name()='sample']/@name",
+      "type": "string"
+    },
+    {
+      "key": "sample_organism",
+      "xpath": ".//*[local-name()='sample']//*[local-name()='cvParam'][@name='organism']/@value",
+      "type": "string"
+    },
+    {
+      "key": "source_file_name",
+      "xpath": ".//*[local-name()='sourceFile']/@name",
+      "type": "string"
+    },
+    {
+      "key": "source_format",
+      "xpath": ".//*[local-name()='sourceFile']//*[local-name()='cvParam'][@name='Thermo RAW format' or @name='mzML format' or @name='mzXML format' or @name='WIFF format' or @name='Bruker/Agilent YEP format']/@name",
+      "type": "string"
+    }
+  ]
+}

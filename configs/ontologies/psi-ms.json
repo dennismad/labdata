@@ -1,0 +1,187 @@
+{
+  "ontology": "PSI-MS",
+  "source": "https://www.ebi.ac.uk/ols/ontologies/ms",
+  "description": "Curated subset of PSI-MS terms commonly found in mass spectrometry metadata. Bundled to enable a working system without a network step; extend by editing this file or replacing the loader with an OBO parser.",
+  "terms": [
+    {
+      "term_id": "MS:1000030",
+      "label": "instrument",
+      "parent": null,
+      "definition": "A mass spectrometer or other analytical instrument."
+    },
+    {
+      "term_id": "MS:1000031",
+      "label": "instrument model",
+      "parent": "MS:1000030",
+      "definition": "The model of the mass spectrometer used in the experiment."
+    },
+    {
+      "term_id": "MS:1000557",
+      "label": "electrospray ionization",
+      "parent": "MS:1000008",
+      "definition": "Electrospray ionization (ESI)."
+    },
+    {
+      "term_id": "MS:1000556",
+      "label": "atmospheric pressure chemical ionization",
+      "parent": "MS:1000008",
+      "definition": "Atmospheric pressure chemical ionization (APCI)."
+    },
+    {
+      "term_id": "MS:1000253",
+      "label": "electron ionization",
+      "parent": "MS:1000008",
+      "definition": "Electron ionization (EI)."
+    },
+    {
+      "term_id": "MS:1000074",
+      "label": "matrix-assisted laser desorption ionization",
+      "parent": "MS:1000008",
+      "definition": "Matrix-assisted laser desorption ionization (MALDI)."
+    },
+    {
+      "term_id": "MS:1000008",
+      "label": "ionization type",
+      "parent": null,
+      "definition": "The ionization method used."
+    },
+    {
+      "term_id": "MS:1000130",
+      "label": "positive scan",
+      "parent": "MS:1000448",
+      "definition": "Polarity of the scan is positive."
+    },
+    {
+      "term_id": "MS:1000129",
+      "label": "negative scan",
+      "parent": "MS:1000448",
+      "definition": "Polarity of the scan is negative."
+    },
+    {
+      "term_id": "MS:1000448",
+      "label": "scan polarity",
+      "parent": null,
+      "definition": "The polarity of a scan."
+    },
+    {
+      "term_id": "MS:1000511",
+      "label": "ms level",
+      "parent": null,
+      "definition": "Stage number of a spectrum in a mass spectrometry experiment."
+    },
+    {
+      "term_id": "MS:1000016",
+      "label": "scan start time",
+      "parent": null,
+      "definition": "The time when the scan started, in minutes."
+    },
+    {
+      "term_id": "MS:1000505",
+      "label": "base peak intensity",
+      "parent": null,
+      "definition": "Intensity of the base peak."
+    },
+    {
+      "term_id": "MS:1000523",
+      "label": "64-bit float",
+      "parent": "MS:1000521",
+      "definition": "IEEE 754 64-bit floating point number."
+    },
+    {
+      "term_id": "MS:1000521",
+      "label": "binary data type",
+      "parent": null,
+      "definition": "The type of data stored in a binary data array."
+    },
+    {
+      "term_id": "MS:1000574",
+      "label": "no compression",
+      "parent": "MS:1000572",
+      "definition": "Binary data array is not compressed."
+    },
+    {
+      "term_id": "MS:1000572",
+      "label": "binary data compression type",
+      "parent": null,
+      "definition": "Compression method used on a binary data array."
+    },
+    {
+      "term_id": "MS:1000544",
+      "label": "centroid spectrum",
+      "parent": "MS:1000528",
+      "definition": "Spectrum in which peaks are represented as centroids."
+    },
+    {
+      "term_id": "MS:1000528",
+      "label": "spectrum type",
+      "parent": null,
+      "definition": "Type of mass spectrum."
+    },
+    {
+      "term_id": "MS:1000042",
+      "label": "organism",
+      "parent": null,
+      "definition": "The organism from which the sample was derived."
+    },
+    {
+      "term_id": "MS:1000004",
+      "label": "sample",
+      "parent": null,
+      "definition": "A biological or analytical sample."
+    },
+    {
+      "term_id": "MS:1000615",
+      "label": "ProteoWizard software",
+      "parent": "MS:1001456",
+      "definition": "ProteoWizard suite of tools for proteomics data processing."
+    },
+    {
+      "term_id": "MS:1001456",
+      "label": "analysis software",
+      "parent": null,
+      "definition": "Software used to analyze the data."
+    },
+    {
+      "term_id": "MS:1000563",
+      "label": "Thermo RAW format",
+      "parent": "MS:1000560",
+      "definition": "Thermo Fisher Scientific RAW file format."
+    },
+    {
+      "term_id": "MS:1000568",
+      "label": "mzML format",
+      "parent": "MS:1000560",
+      "definition": "mzML mass spectrometry data standard format."
+    },
+    {
+      "term_id": "MS:1000567",
+      "label": "mzXML format",
+      "parent": "MS:1000560",
+      "definition": "mzXML mass spectrometry data format."
+    },
+    {
+      "term_id": "MS:1000569",
+      "label": "WIFF format",
+      "parent": "MS:1000560",
+      "definition": "Waters .wiff format."
+    },
+    {
+      "term_id": "MS:1000584",
+      "label": "Bruker/Agilent YEP format",
+      "parent": "MS:1000560",
+      "definition": "Bruker/Agilent .yep format."
+    },
+    {
+      "term_id": "MS:1000560",
+      "label": "mass spectrometry file format",
+      "parent": null,
+      "definition": "File format used to store mass spectrometry data."
+    },
+    {
+      "term_id": "MS:1000446",
+      "label": "sample name",
+      "parent": null,
+      "definition": "Identifier for the sample."
+    }
+  ]
+}

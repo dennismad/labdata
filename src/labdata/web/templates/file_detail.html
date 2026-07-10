@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}File #{{ file.id }} &middot; LabData{% endblock %}
+{% block content %}
+<article class="file-detail">
+  <header>
+    <h1>File #{{ file.id }}</h1>
+    <a class="button" href="/files/{{ file.id }}/download">Download</a>
+    <a class="button-link" href="/">&laquo; Back to search</a>
+  </header>
+
+  <section class="info">
+    <dl>
+      <dt>Path</dt><dd><code>{{ file.path }}</code></dd>
+      <dt>Format</dt><dd>{{ file.file_format }}</dd>
+      <dt>Size</dt><dd>{{ (file.size_bytes / 1024) | round(1) }} KiB</dd>
+      <dt>Content hash</dt><dd><code>{{ file.content_hash }}</code></dd>
+      <dt>Acquired</dt><dd>{{ file.acquired_at | format_dt }}</dd>
+      <dt>Ingested</dt><dd>{{ file.ingested_at | format_dt }}</dd>
+      <dt>Instrument</dt>
+      <dd>
+        {% if file.instrument %}{{ file.instrument.vendor }} &middot; {{ file.instrument.model }}{% else %}&mdash;{% endif %}
+      </dd>
+      <dt>Parser config</dt>
+      <dd>{% if file.parser_config %}{{ file.parser_config.name }} v{{ file.parser_config.version }}{% else %}&mdash;{% endif %}</dd>
+    </dl>
+  </section>
+
+  {% if file.samples %}
+  <section>
+    <h2>Samples</h2>
+    <ul class="samples">
+      {% for s in file.samples %}<li>{{ s.name }}</li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <section>
+    <h2>Metadata</h2>
+    <table class="metadata-table">
+      <thead>
+        <tr><th>Key</th><th>Value</th><th>Ontology term</th></tr>
+      </thead>
+      <tbody>
+        {% for m in file.metadata_entries | sort(attribute='key') %}
+          <tr>
+            <td><code>{{ m.key }}</code></td>
+            <td>
+              {% if m.value_text is not none %}{{ m.value_text }}
+              {% elif m.value_numeric is not none %}{{ m.value_numeric }}
+              {% elif m.value_datetime is not none %}{{ m.value_datetime | format_dt('%Y-%m-%d %H:%M:%S %Z') }}
+              {% else %}&mdash;{% endif %}
+            </td>
+            <td>
+              {% if m.ontology_term %}
+                <span class="term-pill" title="{{ m.ontology_term.label }}">{{ m.ontology_term.ontology }}:{{ m.ontology_term.term_id }}</span>
+              {% else %}&mdash;{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</article>
+{% endblock %}
