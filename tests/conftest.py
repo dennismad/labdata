@@ -55,6 +55,36 @@ def tiny_mzxml_path() -> Path:
 
 
 @pytest.fixture
+def tiny_mzdata_path() -> Path:
+    return FIXTURES_DIR / "tiny.mzData"
+
+
+@pytest.fixture
+def tiny_imzml_path() -> Path:
+    return FIXTURES_DIR / "tiny.imzML"
+
+
+@pytest.fixture
+def tiny_mgf_path() -> Path:
+    return FIXTURES_DIR / "tiny.mgf"
+
+
+@pytest.fixture
+def tiny_mzid_path() -> Path:
+    return FIXTURES_DIR / "tiny.mzid"
+
+
+@pytest.fixture
+def tiny_mztab_path() -> Path:
+    return FIXTURES_DIR / "tiny.mzTab"
+
+
+@pytest.fixture
+def tiny_jdx_path() -> Path:
+    return FIXTURES_DIR / "tiny.jdx"
+
+
+@pytest.fixture
 def isolated_mzml(tiny_mzml_path: Path, tmp_path: Path) -> Path:
     """Copy the fixture mzML to a unique temp path so tests don't collide
     on the unique content_hash constraint."""

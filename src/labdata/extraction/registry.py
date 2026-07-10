@@ -22,7 +22,7 @@ preserves backward compatibility.
 """
 from __future__ import annotations
 
-from labdata.extraction.base import Extractor
+from .base import Extractor
 
 _REGISTRY: dict[str, list[Extractor]] = {}
 

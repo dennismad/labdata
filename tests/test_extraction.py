@@ -61,12 +61,21 @@ class _BrokenExtractor(Extractor):
 
 @pytest.fixture(autouse=True)
 def _clean_registry():
-    """Reset the registry and re-register the test extractors for each test."""
+    """Save the global registry, isolate this test module to the two test
+    extractors, then restore the registry on teardown.
+
+    This avoids the trap of clearing built-in extractors that other
+    test modules (e.g. test_extractors.py) rely on.
+    """
+    from labdata.extraction.registry import _REGISTRY
+
+    snapshot = {fmt: list(exts) for fmt, exts in _REGISTRY.items()}
     reset()
     register(_ByteCountExtractor())
     register(_NoHeadlineExtractor())
     yield
-    reset()
+    _REGISTRY.clear()
+    _REGISTRY.update(snapshot)
 
 
 # Registry -----------------------------------------------------------------
