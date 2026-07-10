@@ -113,6 +113,16 @@ code {
   vertical-align: top;
 }
 .results-table .path { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.results-table .summary { font-size: 0.85rem; }
+.results-table .summary-pill {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border-radius: 3px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
 .results-table .empty { text-align: center; color: var(--muted); padding: 2rem; }
 
 .sample-tag {
@@ -222,3 +232,66 @@ details.term-details[open] .term-popover .muted { color: var(--muted); }
 }
 .ontology-table tr.focused td { background: var(--accent-soft); }
 .ontology-table .definition-cell { color: var(--muted); max-width: 32rem; }
+
+/* Extractions toggle + card --------------------------------------------- */
+.facets .extraction-toggle label.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+.facets .extraction-toggle input[type="checkbox"] { width: auto; margin: 0; }
+.facets .extraction-toggle .facet-count {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin: 0.25rem 0 0 0;
+}
+.file-detail h2 .badge {
+  display: inline-block;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 999px;
+  padding: 0.05rem 0.55rem;
+  font-size: 0.75rem;
+  margin-left: 0.4rem;
+  vertical-align: middle;
+}
+.extraction-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+  margin: 0.5rem 0;
+}
+.extraction-card > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
+  list-style: none;
+}
+.extraction-card > summary::-webkit-details-marker { display: none; }
+.extraction-card .extraction-version {
+  background: var(--pill);
+  color: var(--pill-text);
+  font-size: 0.75rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 3px;
+}
+.extraction-card .extraction-meta {
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin-left: auto;
+}
+.extraction-json {
+  font-family: "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  background: #f8f9fa;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.75rem;
+  margin: 0.75rem 0 0 0;
+  max-height: 24rem;
+  overflow: auto;
+  white-space: pre;
+}

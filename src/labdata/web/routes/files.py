@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from labdata.db.models import FileMetadata, RawFile
 from labdata.web.deps import templates
@@ -35,13 +35,18 @@ def file_detail(request: Request, session: SessionDep, file_id: int) -> HTMLResp
             joinedload(RawFile.parser_config),
             joinedload(RawFile.metadata_entries).joinedload(FileMetadata.ontology_term),
             joinedload(RawFile.samples),
+            selectinload(RawFile.extractions),
         )
         .filter(RawFile.id == file_id)
         .one_or_none()
     )
     if raw is None:
         raise HTTPException(status_code=404, detail="File not found")
-    context = {"request": request, "file": raw}
+    # Sort extractions by name, then version desc (newest first).
+    extractions = sorted(
+        raw.extractions, key=lambda e: (e.extractor, -e.version)
+    )
+    context = {"request": request, "file": raw, "extractions": extractions}
     return templates.TemplateResponse(request, "file_detail.html", context)
 
 

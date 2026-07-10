@@ -19,7 +19,8 @@ from typing import Any, ClassVar
 
 from lxml import etree
 
-from .. import Extractor, register_extractor
+from ..base import Extractor
+from ..registry import register_extractor
 
 
 def _local(tag: str) -> str:

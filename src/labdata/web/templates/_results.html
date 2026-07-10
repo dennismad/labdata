@@ -7,6 +7,7 @@
       <th>Format</th>
       <th>Acquired</th>
       <th>Sample</th>
+      <th>Summary</th>
     </tr>
   </thead>
   <tbody>
@@ -22,9 +23,13 @@
             <span class="sample-tag">{{ s.name }}</span>
           {% endfor %}
         </td>
+        <td class="summary">
+          {% set h = f | headline %}
+          {% if h %}<span class="summary-pill">{{ h }}</span>{% else %}<span class="muted">&mdash;</span>{% endif %}
+        </td>
       </tr>
     {% else %}
-      <tr><td colspan="6" class="empty">No files match the current filters.</td></tr>
+      <tr><td colspan="7" class="empty">No files match the current filters.</td></tr>
     {% endfor %}
   </tbody>
 </table>

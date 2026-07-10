@@ -18,7 +18,8 @@ import re
 from pathlib import Path
 from typing import Any, ClassVar
 
-from .. import Extractor, register_extractor
+from ..base import Extractor
+from ..registry import register_extractor
 
 _XYPOINTS_RE = re.compile(r"^\(\s*X\s*\+\+\s*\(\s*Y\s*\.\.\s*Y\s*\)\s*\)")
 

@@ -16,7 +16,8 @@ from typing import Any, ClassVar
 
 from lxml import etree
 
-from .. import Extractor, register_extractor
+from ..base import Extractor
+from ..registry import register_extractor
 from .spectrum_stats import _clear_element, _find_cv_float, _local
 
 _PIXEL_X_ACC = "MS:1000824"

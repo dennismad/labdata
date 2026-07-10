@@ -82,5 +82,26 @@
       </tbody>
     </table>
   </section>
+
+  <section>
+    <h2>Extractions
+      {% if extractions %}<span class="badge">{{ extractions|length }}</span>{% endif %}
+    </h2>
+    {% if extractions %}
+      {% for e in extractions %}
+        <details class="extraction-card" open>
+          <summary>
+            <strong>{{ e.extractor }}</strong>
+            <span class="extraction-version">v{{ e.version }}</span>
+            {% if e.headline %}<span class="summary-pill">{{ e.headline }}</span>{% endif %}
+            <span class="extraction-meta">computed {{ e.computed_at | format_dt('%Y-%m-%d %H:%M:%S') }}</span>
+          </summary>
+          <pre class="extraction-json">{{ e.data | pretty_json }}</pre>
+        </details>
+      {% endfor %}
+    {% else %}
+      <p class="muted">No extractions yet. Run <code>labdata extract run {{ file.id }}</code> to compute them.</p>
+    {% endif %}
+  </section>
 </article>
 {% endblock %}

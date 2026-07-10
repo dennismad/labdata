@@ -50,6 +50,18 @@
         </select>
       </fieldset>
 
+      <fieldset class="extraction-toggle">
+        <legend>Extractions</legend>
+        <label class="checkbox">
+          <input type="checkbox" name="has_extractions" value="true"
+                 {% if filters.has_extractions %}checked{% endif %}>
+          Only files with extractions
+        </label>
+        {% if facets.files_with_extractions %}
+          <p class="facet-count">{{ facets.files_with_extractions }} of {{ total }} file{{ '' if total == 1 else 's' }} have extractions</p>
+        {% endif %}
+      </fieldset>
+
       <noscript>
         <button type="submit">Apply</button>
       </noscript>

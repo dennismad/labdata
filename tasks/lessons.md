@@ -107,3 +107,33 @@ override it without an `__init__`. Add `RUF012` to the per-project
 `[tool.ruff.lint] ignore` list rather than annotating with `ClassVar`
 or overriding `__init__` just to satisfy the linter — the design is
 intentional.
+
+## Relative imports across subpackage boundaries
+
+Inside `labdata.extraction`, the parent `__init__.py` does
+`from . import extractors as _extractors` as a side-effect import
+(registering concrete extractors on package load). Modules inside
+`extractors/` that do `from .. import Extractor, register_extractor`
+re-execute the parent's `__init__.py` while it's still being
+initialized, which hits "cannot import name 'X' from partially
+initialized module".
+
+Fix: import from the specific submodule, not the parent:
+`from ..base import Extractor` and `from ..registry import
+register_extractor`. The parent's `__init__.py` is no longer
+re-evaluated mid-load.
+
+## Side-effect imports: keep `_REGISTRY` save/restore in tests
+
+`test_extraction.py` needs the registry cleared to test the
+`register` / `reset` plumbing. A naive `reset()` on teardown wipes the
+built-in extractors that `test_extractors.py` (and any later test)
+relies on.
+
+The clean fix is save/restore: snapshot `_REGISTRY` at fixture setup,
+clear and re-register the test extractors, then on teardown restore
+the snapshot. This isolates the test module without affecting any
+later test. Reloading the `extractors` subpackage with
+`importlib.reload` doesn't work because the imported class objects
+are already cached, so the `@register_extractor` decorators don't
+re-run on the cached classes.

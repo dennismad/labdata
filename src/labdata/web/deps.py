@@ -1,6 +1,7 @@
 """Shared dependencies and template setup for the web layer."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
@@ -23,5 +24,20 @@ def _short_hash(value: str | None, length: int = 12) -> str:
     return value[:length]
 
 
+def _headline_for_file(file) -> str:
+    """Pick the most informative headline for a file (see search route)."""
+    from labdata.web.routes.search import _headline_for
+
+    return _headline_for(file)
+
+
+def _pretty_json(value) -> str:
+    if value is None:
+        return ""
+    return json.dumps(value, indent=2, default=str, sort_keys=True)
+
+
 templates.env.filters["format_dt"] = _format_dt
 templates.env.filters["short_hash"] = _short_hash
+templates.env.filters["headline"] = _headline_for_file
+templates.env.filters["pretty_json"] = _pretty_json

@@ -6,10 +6,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse
-from sqlalchemy import distinct, func
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import distinct, exists, func
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from labdata.db.models import (
+    Extraction,
     FileMetadata,
     Instrument,
     OntologyTerm,
@@ -32,6 +33,42 @@ def _get_session(request: Request) -> Session:
 SessionDep = Annotated[Session, Depends(_get_session)]
 
 
+#: Which extractor is the "primary headline" for each file format. Used
+#: to surface a single headline in the search Summary column when more
+#: than one extraction is available.
+PRIMARY_EXTRACTOR_BY_FORMAT: dict[str, str] = {
+    "mzML": "spectrum_stats",
+    "mzXML": "spectrum_stats",
+    "mzData": "spectrum_stats",
+    "imzML": "spectrum_stats",
+    "MGF": "mgf_summary",
+    "mzIdentML": "peptide_id_summary",
+    "mzTab": "mztab_summary",
+    "JCAMP-DX": "jcamp_summary",
+    "netCDF-AIA": "netcdf_summary",
+    "FCS": "fcs_summary",
+    "mzMLb": "",
+}
+
+
+def _headline_for(file: RawFile) -> str:
+    """Pick the most informative headline for a file.
+
+    Strategy: prefer the primary extractor for the file's format; if it
+    has no headline (or no extraction), fall back to the first non-empty
+    headline from any extraction. Returns "" if no headlines.
+    """
+    primary = PRIMARY_EXTRACTOR_BY_FORMAT.get(file.file_format)
+    by_extractor: dict[str, str] = {
+        e.extractor: e.headline for e in file.extractions if e.headline
+    }
+    if primary and primary in by_extractor:
+        return by_extractor[primary]
+    for headline in by_extractor.values():
+        return headline
+    return ""
+
+
 @router.get("/", response_class=HTMLResponse)
 def search(
     request: Request,
@@ -42,12 +79,14 @@ def search(
     ontology_term_id: int | None = None,
     acquired_from: datetime | None = None,
     acquired_to: datetime | None = None,
+    has_extractions: bool = Query(False, description="Only files with at least one extraction"),
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=200),
 ) -> HTMLResponse:
     base_q = session.query(RawFile).options(
         joinedload(RawFile.instrument),
         joinedload(RawFile.parser_config),
+        selectinload(RawFile.extractions),
     )
     base_q = _apply_filters(
         session,
@@ -58,6 +97,7 @@ def search(
         ontology_term_id=ontology_term_id,
         acquired_from=acquired_from,
         acquired_to=acquired_to,
+        has_extractions=has_extractions,
     )
     total = base_q.with_entities(func.count(distinct(RawFile.id))).scalar() or 0
     files = (
@@ -81,6 +121,7 @@ def search(
             "ontology_term_id": ontology_term_id,
             "acquired_from": acquired_from,
             "acquired_to": acquired_to,
+            "has_extractions": has_extractions,
         },
         "facets": facets,
     }
@@ -97,6 +138,7 @@ def search_partial(
     ontology_term_id: int | None = None,
     acquired_from: datetime | None = None,
     acquired_to: datetime | None = None,
+    has_extractions: bool = False,
     page: int = 1,
     page_size: int = 25,
 ) -> HTMLResponse:
@@ -104,6 +146,7 @@ def search_partial(
     base_q = session.query(RawFile).options(
         joinedload(RawFile.instrument),
         joinedload(RawFile.parser_config),
+        selectinload(RawFile.extractions),
     )
     base_q = _apply_filters(
         session,
@@ -114,6 +157,7 @@ def search_partial(
         ontology_term_id=ontology_term_id,
         acquired_from=acquired_from,
         acquired_to=acquired_to,
+        has_extractions=has_extractions,
     )
     total = base_q.with_entities(func.count(distinct(RawFile.id))).scalar() or 0
     files = (
@@ -143,6 +187,7 @@ def _apply_filters(
     ontology_term_id: int | None,
     acquired_from: datetime | None,
     acquired_to: datetime | None,
+    has_extractions: bool = False,
 ):
     if instrument_id:
         query = query.filter(RawFile.instrument_id == instrument_id)
@@ -160,6 +205,9 @@ def _apply_filters(
                 )
             )
         )
+    if has_extractions:
+        # EXISTS subquery: at least one Extraction row for this file.
+        query = query.filter(exists().where(Extraction.file_id == RawFile.id))
     if q:
         like = f"%{q}%"
         query = query.filter(
@@ -195,8 +243,12 @@ def _facets(session: Session) -> dict:
         .all()
     )
     terms = [(term, count) for term, count in term_rows]
+    files_with_extractions = (
+        session.query(func.count(distinct(Extraction.file_id))).scalar() or 0
+    )
     return {
         "instruments": instruments,
         "formats": formats,
         "terms": terms,
+        "files_with_extractions": files_with_extractions,
     }

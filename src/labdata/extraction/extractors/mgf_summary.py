@@ -14,7 +14,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, ClassVar
 
-from .. import Extractor, register_extractor
+from ..base import Extractor
+from ..registry import register_extractor
 
 
 @register_extractor
