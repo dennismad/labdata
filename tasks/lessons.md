@@ -137,3 +137,53 @@ later test. Reloading the `extractors` subpackage with
 `importlib.reload` doesn't work because the imported class objects
 are already cached, so the `@register_extractor` decorators don't
 re-run on the cached classes.
+
+## JSONB integer keys come back as strings
+
+`json.dumps({1: 1})` produces `{"1": 1}` (JSON object keys are always
+strings). When the row is stored as JSONB and read back, the keys
+are still strings. Tests / code that work with the Python dict
+expect integers; tests should accept either form (or use string
+keys throughout):
+
+```python
+# OK
+assert data["ms_level_counts"] in ({1: 1}, {"1": 1})
+```
+
+If you really need integer keys, cast at the read site, or store the
+counts as a list of `{level, count}` objects.
+
+## Streaming extractors: clear elem after processing
+
+When streaming an XML file with `lxml.iterparse`, the cursor hands
+you the full element (with all its children) on the `end` event. If
+you don't clear it, the next event's element is added as a sibling
+and the previous one stays in memory — so processing 1M spectra
+ends up holding the whole tree. The pattern that works:
+
+```python
+for _, elem in etree.iterparse(path, events=("end",)):
+    if local(elem.tag) == "spectrum":
+        # process
+        process(elem)
+        # Free memory: clear this element AND its preceding siblings.
+        elem.clear()
+        parent = elem.getparent()
+        while elem.getprevious() is not None:
+            del parent[0]
+```
+
+The `del parent[0]` loop is the bit that's easy to miss — `elem.clear()`
+only drops the element's own children, not its siblings.
+
+## JSONB extraction data: keep export flat, but stable
+
+When you expose JSONB to users (e.g. via CSV export), the trade-off
+is between "keep the shape exactly as in the DB" and "flatten for
+spreadsheet analysis". The labdata CSV export flattens with dotted
+keys (`ms_level_counts.1`); the JSON export keeps the full nested
+shape. Both are needed — the JSON is the canonical form (preserves
+lists, nested objects, types), the CSV is for one-row-per-key
+analysis. Pick the export the consumer wants rather than trying to
+make one serve both.

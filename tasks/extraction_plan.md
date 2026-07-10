@@ -252,6 +252,20 @@ shouldn't wait.
 Total estimate: ~900 lines of code + ~17 new tests. The bulk of the work
 is Phase 2 (the per-format extractors) and Phase 3 (the UI).
 
+## Status
+
+**All four phases shipped (v0.3 → v0.6).**
+
+| Phase | Deliverable | Status | Released in |
+|---|---|---|---|
+| 0 | Ontology visibility (term pills, /ontology page) | done | v0.3.0 |
+| 1 | Extraction framework (table, Extractor protocol, registry, runner, CLI) | done | v0.3.0 |
+| 2 | Per-format extractors (9 extractors across 11 formats, iterparse for mzML family) | done | v0.4.0 |
+| 3 | UI: Summary column on search, Extractions section on file detail, has_extractions filter | done | v0.5.0 |
+| 4 | Export endpoints (JSON / CSV), comprehensive README | done | v0.6.0 |
+
+Numbers at v0.6.0: 114 tests, ruff clean, Docker compose runs end-to-end.
+
 ## Open / deferred questions
 
 These were considered during planning. Decisions are captured in

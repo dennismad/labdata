@@ -166,6 +166,123 @@ def test_file_detail_no_extractions_message(
         assert "labdata extract run" in r.text
 
 
+# Export endpoints ---------------------------------------------------------
+
+
+def test_extractions_json_endpoint(
+    clean_db, tmp_path: Path, project_root: Path
+):
+    file_id = _ingest(tmp_path, project_root, "tiny.mzML")
+    app = create_app()
+    with TestClient(app) as client:
+        r = client.get(f"/files/{file_id}/extractions.json")
+        assert r.status_code == 200
+        body = r.json()
+        assert body["file_id"] == file_id
+        assert body["file_format"] == "mzML"
+        # Both extractors are present.
+        extractor_names = {e["extractor"] for e in body["extractions"]}
+        assert {"spectrum_stats", "precursor_summary"} <= extractor_names
+        # Each extraction has the expected keys.
+        for ext in body["extractions"]:
+            assert set(ext) >= {
+                "extractor",
+                "version",
+                "headline",
+                "computed_at",
+                "data",
+            }
+            assert ext["version"] == 1
+        # The spectrum_stats data has ms_level_counts.
+        spectrum = next(
+            e for e in body["extractions"] if e["extractor"] == "spectrum_stats"
+        )
+        assert "ms_level_counts" in spectrum["data"]
+        assert spectrum["data"]["spectrum_count"] == 1
+
+
+def test_extractions_json_404(clean_db):
+    app = create_app()
+    with TestClient(app) as client:
+        r = client.get("/files/99999/extractions.json")
+        assert r.status_code == 404
+
+
+def test_extractions_csv_endpoint(
+    clean_db, tmp_path: Path, project_root: Path
+):
+    file_id = _ingest(tmp_path, project_root, "tiny.mzML")
+    app = create_app()
+    with TestClient(app) as client:
+        r = client.get(f"/files/{file_id}/extractions.csv")
+        assert r.status_code == 200
+        assert r.headers["content-type"].startswith("text/csv")
+        # CSV is text/csv;charset=utf-8 in the Response
+        assert 'attachment; filename="file_' in r.headers.get("content-disposition", "")
+        text = r.text
+        # Header row
+        assert text.startswith(
+            "file_id,extractor,version,computed_at,headline,key,value"
+        )
+        # The spectrum_count and a numeric value should be in the body.
+        assert "spectrum_count" in text
+        assert "1" in text  # the value of spectrum_count for the mzML fixture
+
+
+def test_extractions_csv_404(clean_db):
+    app = create_app()
+    with TestClient(app) as client:
+        r = client.get("/files/99999/extractions.csv")
+        assert r.status_code == 404
+
+
+def test_extractions_csv_handles_nested_keys(
+    clean_db, tmp_path: Path, project_root: Path
+):
+    """The flattener should produce dotted keys for nested dicts and
+    indexed keys for lists."""
+    file_id = _ingest(tmp_path, project_root, "tiny.mzML")
+    app = create_app()
+    with TestClient(app) as client:
+        r = client.get(f"/files/{file_id}/extractions.csv")
+        assert r.status_code == 200
+        text = r.text
+        # ms_level_counts is a dict, so its keys should be flattened with
+        # a dotted path.
+        assert "ms_level_counts.1" in text
+
+
+def test_extractions_csv_empty_file(
+    clean_db, tmp_path: Path, project_root: Path
+):
+    """A file with no extractions returns just the CSV header."""
+    file_id = _ingest(tmp_path, project_root, "tiny.mzML")
+    with session_scope() as s:
+        s.query(Extraction).filter_by(file_id=file_id).delete()
+        s.commit()
+    app = create_app()
+    with TestClient(app) as client:
+        r = client.get(f"/files/{file_id}/extractions.csv")
+        assert r.status_code == 200
+        text = r.text.strip()
+        assert text == "file_id,extractor,version,computed_at,headline,key,value"
+
+
+def test_file_detail_shows_download_buttons(
+    clean_db, tmp_path: Path, project_root: Path
+):
+    _ingest(tmp_path, project_root, "tiny.mzML")
+    app = create_app()
+    with TestClient(app) as client:
+        r = client.get("/files/1")
+        assert r.status_code == 200
+        assert "/files/1/extractions.json" in r.text
+        assert "/files/1/extractions.csv" in r.text
+        # Both labels visible.
+        assert "Download JSON" in r.text
+        assert "Download CSV" in r.text
+
+
 # Helpers ------------------------------------------------------------------
 
 

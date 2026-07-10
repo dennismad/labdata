@@ -88,6 +88,10 @@
       {% if extractions %}<span class="badge">{{ extractions|length }}</span>{% endif %}
     </h2>
     {% if extractions %}
+      <div class="extraction-actions">
+        <a class="button" href="/files/{{ file.id }}/extractions.json">Download JSON</a>
+        <a class="button button-secondary" href="/files/{{ file.id }}/extractions.csv">Download CSV</a>
+      </div>
       {% for e in extractions %}
         <details class="extraction-card" open>
           <summary>

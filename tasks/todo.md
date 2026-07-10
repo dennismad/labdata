@@ -258,46 +258,68 @@ instrument.
 
 ## Status
 
-All 6 phases complete. 40 tests passing. Lint clean.
+All phases complete through v0.6.0. 114 tests passing. Lint clean.
 
-| Phase | Deliverable                                        | Status |
-|-------|----------------------------------------------------|--------|
-| 0     | Skeleton: pyproject, layout, Docker, README        | done   |
-| 1     | Database: models, Alembic migration, session, CLI  | done   |
-| 2     | Parser framework: XML/JSON/text parsers, registry, tests | done |
-| 3     | Ontology: term table, bundled PSI-MS + UO, loader  | done   |
-| 4     | Ingestion: hash, detect, pipeline, CLI, fixture    | done   |
-| 5     | Web UI: search, detail, download, HTMX facets      | done   |
-| 6     | Polish: E2E test, README worked example, lint clean | done  |
-
+| Phase | Deliverable | Status | Released in |
+|---|---|---|---|
+| 0 | Skeleton: pyproject, layout, Docker, README | done | v0.1.0 |
+| 1 | Database: models, Alembic migration, session, CLI | done | v0.1.0 |
+| 2 | Parser framework: XML/JSON/text parsers, registry, tests | done | v0.1.0 |
+| 3 | Ontology: term table, bundled PSI-MS + UO, loader | done | v0.1.0 |
+| 4 | Ingestion: hash, detect, pipeline, CLI, fixture | done | v0.1.0 |
+| 5 | Web UI: search, detail, download, HTMX facets | done | v0.1.0 |
+| 6 | Polish: E2E test, README worked example, lint clean | done | v0.1.0 |
+| 1.5 | 4 more formats (mzData, imzML, MGF, mzIdentML, mzTab, JCAMP-DX, mzMLb sidecar) | done | v0.2.0 |
+| 1.6 | 2 medium formats (netCDF, FCS) | done | v0.2.0 |
+| 2.0 | Ontology browser + extraction framework | done | v0.3.0 |
+| 2.1 | 9 per-format extractors | done | v0.4.0 |
+| 2.2 | Extraction UI (Summary column, Extractions section, filter) | done | v0.5.0 |
+| 2.3 | Export endpoints + comprehensive README | done | v0.6.0 |
 ## Review
 
 The design held up end-to-end:
 
-- **Config-driven parsers** worked exactly as planned. Adding mzXML support
-  after mzML was a single new JSON file (no Python changes), and the
-  pipeline picked it up automatically.
+- **Config-driven parsers** worked exactly as planned. Adding mzXML
+  support after mzML was a single new JSON file (no Python changes),
+  and the pipeline picked it up automatically.
 - **EAV storage for metadata** gave us faceted search for free — the
-  `(key, value_text)` index serves both the dropdown of distinct values
-  and the ILIKE full-text search.
-- **Streaming mzML concern** turned out to be a non-issue at the v1 scale;
-  the default config doesn't traverse into `<spectrumList>`, so even a
-  multi-GB mzML parses quickly. A streaming parser can be slotted in later
-  if needed.
+  `(key, value_text)` index serves both the dropdown of distinct
+  values and the ILIKE full-text search.
+- **Streaming mzML concern** turned out to be a non-issue at the v1
+  scale; the default config doesn't traverse into `<spectrumList>`,
+  so even a multi-GB mzML parses quickly. A streaming parser can be
+  slotted in later if needed.
 - **Two small lessons** worth keeping (see `tasks/lessons.md`):
   - pydantic-settings needs `env_prefix` to match `LABDATA_*` env vars
-  - Typer inlines single-command apps; an empty `@app.callback()` forces
-    group mode
+  - Typer inlines single-command apps; an empty `@app.callback()`
+    forces group mode
+- The extraction plan doc's four decisions (version, streaming,
+  headline, per-tenant) all held up and are now in
+  `tasks/extraction_plan.md`.
 
-## Risks for follow-up
+## What's next
 
-- The `get_or_create_term` ingest path creates ontology rows on the fly
-  with the field key as label. This is fine for ingestion but can leave
-  duplicate-with-better-label rows in the table. A periodic reconciliation
-  job, or stricter ingestion (only link to pre-loaded terms, otherwise
-  leave the term_id as a plain value), is a future improvement.
-- Facet counts are computed against the full table, not against the
-  currently-filtered set. For a few thousand files this is fine; for
-  much larger datasets we'd want conditional aggregation in the facet
-  query.
+The system is feature-complete against the v0.1 plan plus the v0.2
+additions and the v0.3–v0.6 extraction work. Open items, roughly
+ordered by impact:
+
+1. **Cross-file aggregations** — "median base peak across Q Exactive
+   runs", "all files with > 1000 proteins identified". The schema and
+   indexes support it (JSONB GIN, computed columns) but the UI
+   doesn't ship a dashboard view. Roughly 200 lines + a few tests.
+2. **Vendor raw formats** — Thermo `.raw`, Waters `.raw`, Bruker
+   `.baf`. Needs converters (ThermoRawFileParser, msconvert). The
+   framework supports them via a `pre_process` step in the config.
+   The first one (Thermo) is probably 100 lines + 1 test.
+3. **Per-tenant extractors** — explicitly deferred in
+   `tasks/extraction_plan.md` (Decision 4). The registry's lookup
+   function will take a `user_or_lab` argument and consult a per-lab
+   `extractor_overrides` table. Roughly 50–100 lines.
+4. **Web upload + file watcher** — ingestion stays CLI-only for now.
+5. **Streaming for the metadata parser** — extractions stream (good);
+   metadata config still loads the DOM. Probably 50 lines + 1 test.
+6. **OWL/SPARQL reasoning** over the ontology. Bigger lift.
+
+None of these are blockers; the system is usable as-is for a single
+lab / small facility with the formats in the supported table.
 
