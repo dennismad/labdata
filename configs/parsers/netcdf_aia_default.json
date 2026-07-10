@@ -1,0 +1,46 @@
+{
+  "id": "netcdf_aia_default",
+  "description": "AIA/ANDI netCDF (chromatography interchange format). Reads global attributes and key variables.",
+  "format": "netCDF-AIA",
+  "format_parser": "netcdf",
+  "detection": {
+    "extensions": [".cdf", ".nc", ".nc4", ".netcdf"]
+  },
+  "fields": [
+    {
+      "key": "experiment_title",
+      "netcdf_path": "experiment_title",
+      "type": "string"
+    },
+    {
+      "key": "instrument_manufacturer",
+      "netcdf_path": "instrument_manufacturer",
+      "type": "string"
+    },
+    {
+      "key": "instrument_model",
+      "netcdf_path": "instrument_model",
+      "type": "string"
+    },
+    {
+      "key": "operator",
+      "netcdf_path": "operator",
+      "type": "string"
+    },
+    {
+      "key": "sample_id",
+      "netcdf_path": "sample_id",
+      "type": "string"
+    },
+    {
+      "key": "acquisition_date",
+      "netcdf_path": "acquisition_date",
+      "type": "datetime"
+    },
+    {
+      "key": "injection_volume",
+      "netcdf_path": "injection_volume",
+      "type": "float"
+    }
+  ]
+}

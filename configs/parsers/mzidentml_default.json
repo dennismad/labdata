@@ -1,0 +1,34 @@
+{
+  "id": "mzidentml_default",
+  "description": "mzIdentML — PSI standard for peptide/protein identifications. Captures the search engine, database, and protocol.",
+  "format": "mzIdentML",
+  "format_parser": "xml",
+  "detection": {
+    "extensions": [".mzid", ".mzIdentML", ".mzidml"],
+    "magic_bytes": "<?xml"
+  },
+  "root_xpath": "//*[local-name()='MzIdentML']",
+  "fields": [
+    {
+      "key": "software_name",
+      "xpath": ".//*[local-name()='AnalysisSoftware']/@name",
+      "type": "string"
+    },
+    {
+      "key": "software_version",
+      "xpath": ".//*[local-name()='AnalysisSoftware']/@version",
+      "type": "string"
+    },
+    {
+      "key": "search_database",
+      "xpath": ".//*[local-name()='SearchDatabase']/*[local-name()='DatabaseName']/*[local-name()='userParam']/@name",
+      "type": "string"
+    },
+    {
+      "key": "search_type",
+      "xpath": ".//*[local-name()='SpectrumIdentificationProtocol']//*[local-name()='cvParam']/@name",
+      "type": "string",
+      "multi": true
+    }
+  ]
+}

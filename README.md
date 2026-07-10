@@ -27,11 +27,12 @@ docker compose exec app labdata ingest run /path/to/files/
 open http://localhost:8000
 ```
 
-The included `tests/fixtures/tiny.mzML` is mounted into the container at
-`/app/tests/fixtures/` for quick experimentation:
+The included `tests/fixtures/` are mounted into the container at
+`/app/tests/fixtures/` for quick experimentation across all supported
+formats:
 
 ```bash
-docker compose exec app labdata ingest run /app/tests/fixtures/tiny.mzML
+docker compose exec app labdata ingest run /app/tests/fixtures/
 ```
 
 ## Quickstart (local dev, no Docker)
@@ -143,7 +144,7 @@ Each field in `fields`:
 |-----------------------|----------|--------------------------------------------------|
 | `key`                 | string   | The metadata key stored in the DB                |
 | `type`                | enum     | `string`, `int`, `float`, `datetime`             |
-| `xpath` / `jsonpath` / `regex` | string | Exactly one selector                  |
+| `xpath` / `jsonpath` / `regex` / `netcdf_path` / `fcs_keyword` | string | Exactly one selector — chosen by `format_parser` |
 | `value_map`           | object?  | Map raw value → stored value                     |
 | `ontology_term`       | string?  | e.g. `PSI-MS:1000031` — link to controlled vocab |
 | `ontology_term_map`   | object?  | Map raw value → ontology term id                 |
@@ -183,6 +184,26 @@ pytest
 # Lint
 ruff check
 ```
+
+## Supported formats
+
+`configs/parsers/` ships with a config for each of these. Adding another
+instrument or a new format usually means a new JSON file in that
+directory.
+
+| Format | Domain | Parser | Notes |
+|---|---|---|---|
+| **mzML** | MS | xml | Generic PSI-MS standard. |
+| **mzXML** | MS | xml | Legacy predecessor of mzML. |
+| **mzData** | MS | xml | Original PSI-MS standard. |
+| **imzML** | MS imaging | xml | mzML with per-pixel coordinates. |
+| **MGF** | MS | text | Mascot Generic Format peak lists. |
+| **mzIdentML** | MS identification | xml | PSI-MS peptide/protein IDs. |
+| **mzTab** | MS reporting | text | PSI-MS tab-separated reporting. |
+| **JCAMP-DX** | NMR / IR / UV-Vis | text | ASCII spectroscopy standard. |
+| **mzMLb sidecar** | MS | json | Companion JSON for HDF5-based mzMLb. |
+| **netCDF (AIA/ANDI)** | GC / LC | netcdf | Chromatography interchange. |
+| **FCS 3.0 / 3.1** | Flow cytometry | fcs | Reads the TEXT segment. |
 
 ## Out of scope for v1
 

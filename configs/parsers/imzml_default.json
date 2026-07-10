@@ -1,0 +1,54 @@
+{
+  "id": "imzml_default",
+  "description": "Imaging mzML (imzML) — adds pixel x/y position fields to the standard mzML extraction.",
+  "format": "imzML",
+  "format_parser": "xml",
+  "detection": {
+    "extensions": [".imzML", ".imzml"],
+    "magic_bytes": "<?xml"
+  },
+  "root_xpath": "//*[local-name()='mzML']",
+  "fields": [
+    {
+      "key": "instrument_model",
+      "xpath": ".//*[local-name()='instrumentConfiguration']//*[local-name()='cvParam'][@name='instrument model']/@value",
+      "type": "string",
+      "ontology_term": "PSI-MS:1000031"
+    },
+    {
+      "key": "acquired_at",
+      "xpath": ".//*[local-name()='run']/@startTimeStamp",
+      "type": "datetime"
+    },
+    {
+      "key": "ms_level",
+      "xpath": ".//*[local-name()='spectrum'][1]//*[local-name()='cvParam'][@name='ms level']/@value",
+      "type": "int",
+      "ontology_term": "PSI-MS:1000511"
+    },
+    {
+      "key": "ionization_polarity",
+      "xpath": ".//*[local-name()='spectrum'][1]//*[local-name()='cvParam'][@name='positive scan' or @name='negative scan']/@name",
+      "type": "string",
+      "value_map": {
+        "positive scan": "positive",
+        "negative scan": "negative"
+      }
+    },
+    {
+      "key": "sample_name",
+      "xpath": ".//*[local-name()='sample']/@name",
+      "type": "string"
+    },
+    {
+      "key": "pixel_x",
+      "xpath": ".//*[local-name()='scan'][1]//*[local-name()='cvParam'][@name='pixel x position']/@value",
+      "type": "int"
+    },
+    {
+      "key": "pixel_y",
+      "xpath": ".//*[local-name()='scan'][1]//*[local-name()='cvParam'][@name='pixel y position']/@value",
+      "type": "int"
+    }
+  ]
+}

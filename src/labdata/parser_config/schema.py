@@ -43,9 +43,8 @@ class DetectionRules(BaseModel):
 class FieldExtraction(BaseModel):
     """One metadata field to extract from a file.
 
-    Exactly one of ``xpath``, ``jsonpath``, or ``regex`` must be set. The
-    parser that matches the config's ``format_parser`` will interpret the
-    selector.
+    Exactly one selector must be set. The parser that matches the config's
+    ``format_parser`` will interpret it.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -55,6 +54,10 @@ class FieldExtraction(BaseModel):
     xpath: str | None = None
     jsonpath: str | None = None
     regex: str | None = None
+    # netcdf: name of a global attribute or variable. Returns scalar.
+    netcdf_path: str | None = None
+    # fcs: name of a keyword in the TEXT segment, e.g. "$SRC".
+    fcs_keyword: str | None = None
     # For regex: which capture group to use. Defaults to 1.
     regex_group: int = 1
     # If set, the matched raw value is looked up in this map and the
@@ -75,11 +78,17 @@ class FieldExtraction(BaseModel):
 
     @model_validator(mode="after")
     def _exactly_one_selector(self) -> FieldExtraction:
-        selectors = [self.xpath, self.jsonpath, self.regex]
+        selectors = [
+            self.xpath,
+            self.jsonpath,
+            self.regex,
+            self.netcdf_path,
+            self.fcs_keyword,
+        ]
         if sum(s is not None for s in selectors) != 1:
             raise ValueError(
                 f"FieldExtraction {self.key!r} must have exactly one of "
-                "xpath, jsonpath, or regex"
+                "xpath, jsonpath, regex, netcdf_path, or fcs_keyword"
             )
         if self.regex is not None:
             try:
@@ -97,7 +106,7 @@ class ParserConfigSpec(BaseModel):
     id: str
     description: str | None = None
     format: str
-    format_parser: Literal["xml", "json", "text"]
+    format_parser: Literal["xml", "json", "text", "netcdf", "fcs"]
     detection: DetectionRules
     fields: list[FieldExtraction]
     # Optional: namespace map for xpath (e.g. {"mzml": "http://psi.hupo.org/ms/mzml"})

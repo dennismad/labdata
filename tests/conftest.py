@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,10 @@ TEST_DATABASE_URL = os.environ.get(
     "LABDATA_TEST_DATABASE_URL",
     "postgresql+psycopg://labdata:labdata@localhost:5433/labdata",
 )
+
+# Make the tests package importable so the make_fixtures script can be
+# imported as a module.
+sys.path.insert(0, str(Path(__file__).parent))
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -46,6 +51,33 @@ def tiny_mzml_path() -> Path:
 @pytest.fixture
 def tiny_mzxml_path() -> Path:
     return FIXTURES_DIR / "tiny.mzXML"
+
+
+@pytest.fixture
+def tiny_cdf_path() -> Path:
+    return FIXTURES_DIR / "tiny.cdf"
+
+
+@pytest.fixture
+def tiny_fcs_path() -> Path:
+    return FIXTURES_DIR / "tiny.fcs"
+
+
+@pytest.fixture(autouse=True)
+def _ensure_binary_fixtures():
+    """Generate netCDF and FCS fixtures on demand if they're missing.
+
+    These are binary formats that can't be hand-edited, so we generate
+    them from a small Python script bundled in tests/_make_fixtures.py.
+    """
+    from tests.make_fixtures import make_tiny_cdf, make_tiny_fcs
+
+    cdf = FIXTURES_DIR / "tiny.cdf"
+    fcs = FIXTURES_DIR / "tiny.fcs"
+    if not cdf.exists():
+        make_tiny_cdf(cdf)
+    if not fcs.exists():
+        make_tiny_fcs(fcs)
 
 
 @pytest.fixture

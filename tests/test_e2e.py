@@ -1,4 +1,4 @@
-"""End-to-end test: ingest mzML and mzXML, search, view, download."""
+"""End-to-end tests: ingest each format, search, view, download."""
 from __future__ import annotations
 
 import shutil
@@ -71,3 +71,75 @@ def _results_table_html(full_page: str) -> str:
     start = full_page.find('<table class="results-table">')
     end = full_page.find("</table>", start) + len("</table>")
     return full_page[start:end]
+
+
+# Multi-format E2E: every supported format in one go ------------------------------
+
+
+@pytest.fixture
+def all_formats_ingested(clean_db, tmp_path: Path, project_root: Path):
+    """Ingest one file of every supported format. Returns dict of {format: file_id}."""
+    fixtures = project_root / "tests" / "fixtures"
+    cases = {
+        "mzml":   ("tiny.mzML",     "Q Exactive Plus"),
+        "mzxml":  ("tiny.mzXML",    "Xevo G2-XS"),
+        "mzdata": ("tiny.mzData",   "Waters Q-Tof micro"),
+        "imzml":  ("tiny.imzML",    "Bruker timsTOF"),
+        "mgf":    ("tiny.mgf",      None),  # MGF has no instrument field
+        "mzid":   ("tiny.mzid",     "Mascot"),
+        "mztab":  ("tiny.mzTab",    "Q Exactive Plus"),
+        "jcamp":  ("tiny.jdx",      None),
+        "mzmlb":  ("tiny.mzMLb.json", "Q Exactive Plus"),
+        "netcdf": ("tiny.cdf",      "7890B-5977B"),
+        "fcs":    ("tiny.fcs",      "LSRFortessa"),
+    }
+    configs = load_configs_from_dir(project_root / "configs" / "parsers")
+    results: dict[str, int] = {}
+    with session_scope() as s:
+        for fmt, (name, _) in cases.items():
+            target = tmp_path / name
+            shutil.copy(fixtures / name, target)
+            r = ingest_file(s, target, configs)
+            assert r.status == "ingested", f"{fmt} failed: {r.error}"
+            results[fmt] = r.file_id
+        s.commit()
+    return results
+
+
+def test_all_formats_ingest_and_search(all_formats_ingested, project_root: Path):
+    app = create_app()
+    with TestClient(app) as client:
+        r = client.get("/")
+        assert r.status_code == 200
+        results_html = _results_table_html(r.text)
+        # Every expected instrument (from formats that capture one) shows up
+        # in the results table.
+        expected_in_results = {
+            "Q Exactive Plus",   # mzml, mztab, mzmlb
+            "Xevo G2-XS",        # mzxml
+            "Waters Q-Tof micro",  # mzdata
+            "Bruker timsTOF",    # imzml
+            "7890B-5977B",       # netcdf
+            "LSRFortessa",       # fcs
+        }
+        for label in expected_in_results:
+            assert label in results_html, f"{label!r} missing from search results"
+
+        # The total should be 11 files
+        assert f"{len(all_formats_ingested)} files" in r.text
+
+        # Formats without an instrument field (Mascot is a search engine
+        # stored as metadata) are still findable via the full-text search.
+        r = client.get("/?q=Mascot")
+        assert r.status_code == 200
+        assert "mzIdentML" in _results_table_html(r.text)
+
+
+def test_all_formats_appear_in_format_facet(all_formats_ingested, project_root: Path):
+    app = create_app()
+    with TestClient(app) as client:
+        r = client.get("/")
+        assert r.status_code == 200
+        for fmt in ["mzML", "mzXML", "mzData", "imzML", "MGF", "mzIdentML",
+                    "mzTab", "JCAMP-DX", "mzMLb", "netCDF-AIA", "FCS"]:
+            assert f">{fmt}<" in r.text or f">{fmt} (" in r.text, f"{fmt} not in format facet"

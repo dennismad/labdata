@@ -1,0 +1,54 @@
+{
+  "id": "mzdata_default",
+  "description": "Generic mzData metadata extraction. PSI's predecessor to mzML, still in use by some legacy pipelines.",
+  "format": "mzData",
+  "format_parser": "xml",
+  "detection": {
+    "extensions": [".mzData", ".mzdata"],
+    "magic_bytes": "<?xml"
+  },
+  "root_xpath": "//*[local-name()='mzData']",
+  "fields": [
+    {
+      "key": "instrument_model",
+      "xpath": ".//*[local-name()='instrument']/*[local-name()='instrumentName']/text()",
+      "type": "string",
+      "ontology_term": "PSI-MS:1000031"
+    },
+    {
+      "key": "ionization_type",
+      "xpath": ".//*[local-name()='source']/*[local-name()='cvParam']/@name",
+      "type": "string"
+    },
+    {
+      "key": "ionization_polarity",
+      "xpath": ".//*[local-name()='spectrum'][1]//*[local-name()='cvParam'][@name='positive scan' or @name='negative scan']/@name",
+      "type": "string",
+      "value_map": {
+        "positive scan": "positive",
+        "negative scan": "negative"
+      }
+    },
+    {
+      "key": "ms_level",
+      "xpath": ".//*[local-name()='spectrum'][1]//*[local-name()='cvParam'][@name='ms level']/@value",
+      "type": "int",
+      "ontology_term": "PSI-MS:1000511"
+    },
+    {
+      "key": "sample_name",
+      "xpath": ".//*[local-name()='sample']/*[local-name()='sampleName']/text()",
+      "type": "string"
+    },
+    {
+      "key": "software_name",
+      "xpath": ".//*[local-name()='dataProcessing']//*[local-name()='software']/*[local-name()='name']/text()",
+      "type": "string"
+    },
+    {
+      "key": "software_version",
+      "xpath": ".//*[local-name()='dataProcessing']//*[local-name()='software']/*[local-name()='version']/text()",
+      "type": "string"
+    }
+  ]
+}

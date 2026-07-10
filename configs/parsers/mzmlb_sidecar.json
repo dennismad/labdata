@@ -1,0 +1,52 @@
+{
+  "id": "mzmlb_sidecar",
+  "description": "mzMLb sidecar JSON. mzMLb is the HDF5-based binary form of mzML; metadata lives in this companion JSON file (no HDF5 parsing needed for search). The actual .mzMLb file's binary content is still stored in the DB for download but its metadata is captured here.",
+  "format": "mzMLb",
+  "format_parser": "json",
+  "detection": {
+    "extensions": [".mzMLb.json", ".mzmlb.json"]
+  },
+  "fields": [
+    {
+      "key": "instrument_model",
+      "jsonpath": "$.instrument.model",
+      "type": "string",
+      "ontology_term": "PSI-MS:1000031"
+    },
+    {
+      "key": "instrument_vendor",
+      "jsonpath": "$.instrument.vendor",
+      "type": "string"
+    },
+    {
+      "key": "ionization_type",
+      "jsonpath": "$.ionization.type",
+      "type": "string"
+    },
+    {
+      "key": "ionization_polarity",
+      "jsonpath": "$.ionization.polarity",
+      "type": "string"
+    },
+    {
+      "key": "acquired_at",
+      "jsonpath": "$.acquisition.start_time",
+      "type": "datetime"
+    },
+    {
+      "key": "scan_count",
+      "jsonpath": "$.acquisition.scan_count",
+      "type": "int"
+    },
+    {
+      "key": "sample_name",
+      "jsonpath": "$.sample.name",
+      "type": "string"
+    },
+    {
+      "key": "source_mzmlb",
+      "jsonpath": "$.source_mzmlb",
+      "type": "string"
+    }
+  ]
+}

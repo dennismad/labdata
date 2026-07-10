@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MzIdentML id="ident_test" version="1.2.0" xmlns="http://psidev.info/psi/pi/mzIdentML/1.2">
+  <cvList count="1">
+    <cv id="PSI-MS" fullName="PSI-MS" URI="https://www.ebi.ac.uk/ols/ontologies/ms"/>
+  </cvList>
+  <FileFormat version="1.0">
+    <cvParam cvRef="PSI-MS" accession="MS:1001408" name="mzIdentML format"/>
+  </FileFormat>
+  <AnalysisSoftwareList count="1">
+    <AnalysisSoftware id="sw1" name="Mascot" version="2.6.0">
+      <SoftwareName>
+        <cvParam cvRef="PSI-MS" accession="MS:1001207" name="Mascot"/>
+      </SoftwareName>
+    </AnalysisSoftware>
+  </AnalysisSoftwareList>
+  <DataCollection>
+    <Inputs>
+      <SearchDatabase id="sd1" location="file:///db/uniprot_human.fasta">
+        <FileFormat>FASTA</FileFormat>
+        <DatabaseName>
+          <userParam name="UniProtKB"/>
+        </DatabaseName>
+      </SearchDatabase>
+    </Inputs>
+  </DataCollection>
+  <AnalysisProtocolCollection>
+    <SpectrumIdentificationProtocol id="sip1" analysisSoftware_ref="sw1">
+      <SearchType>
+        <cvParam cvRef="PSI-MS" accession="MS:1001083" name="pmf search"/>
+      </SearchType>
+      <ModificationParams count="0"/>
+      <Enzymes count="1">
+        <Enzyme id="e1">
+          <EnzymeName>
+            <cvParam cvRef="PSI-MS" accession="MS:1001251" name="Trypsin"/>
+          </EnzymeName>
+        </Enzyme>
+      </Enzymes>
+    </SpectrumIdentificationProtocol>
+  </AnalysisProtocolCollection>
+  <AnalysisCollection>
+    <SpectrumIdentification>
+      <SpectrumIdentificationProtocolRef>sip1</SpectrumIdentificationProtocolRef>
+      <SearchDatabaseRef>sd1</SearchDatabaseRef>
+      <Software>
+        <SoftwareRef>sw1</SoftwareRef>
+      </Software>
+    </SpectrumIdentification>
+  </AnalysisCollection>
+</MzIdentML>

@@ -1,0 +1,53 @@
+{
+  "id": "fcs_default",
+  "description": "FCS 3.0 / 3.1 flow cytometry. Reads keywords from the TEXT segment.",
+  "format": "FCS",
+  "format_parser": "fcs",
+  "detection": {
+    "extensions": [".fcs"],
+    "magic_bytes": "FCS3"
+  },
+  "fields": [
+    {
+      "key": "sample_name",
+      "fcs_keyword": "$SRC",
+      "type": "string"
+    },
+    {
+      "key": "experiment_name",
+      "fcs_keyword": "$EXP",
+      "type": "string"
+    },
+    {
+      "key": "instrument_vendor",
+      "fcs_keyword": "$INST",
+      "type": "string"
+    },
+    {
+      "key": "instrument_model",
+      "fcs_keyword": "$MOD",
+      "type": "string"
+    },
+    {
+      "key": "acquisition_date",
+      "fcs_keyword": "$DATE",
+      "type": "datetime",
+      "datetime_format": "%d-%b-%Y"
+    },
+    {
+      "key": "begin_time",
+      "fcs_keyword": "$BTIM",
+      "type": "string"
+    },
+    {
+      "key": "total_events",
+      "fcs_keyword": "$TOT",
+      "type": "int"
+    },
+    {
+      "key": "parameter_count",
+      "fcs_keyword": "$PAR",
+      "type": "int"
+    }
+  ]
+}

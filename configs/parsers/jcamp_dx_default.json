@@ -1,0 +1,51 @@
+{
+  "id": "jcamp_dx_default",
+  "description": "JCAMP-DX — ASCII standard for IR, NMR, UV-Vis, mass spectra. Lines starting with '##' are key/value metadata.",
+  "format": "JCAMP-DX",
+  "format_parser": "text",
+  "detection": {
+    "extensions": [".jdx", ".dx", ".jcm"]
+  },
+  "fields": [
+    {
+      "key": "title",
+      "regex": "^##TITLE=(.+)",
+      "type": "string"
+    },
+    {
+      "key": "data_type",
+      "regex": "^##DATA TYPE=(.+)",
+      "type": "string"
+    },
+    {
+      "key": "origin",
+      "regex": "^##ORIGIN=(.+)",
+      "type": "string"
+    },
+    {
+      "key": "owner",
+      "regex": "^##OWNER=(.+)",
+      "type": "string"
+    },
+    {
+      "key": "spectrometer",
+      "regex": "^##SPECTROMETER/DATA SYSTEM=(.+)",
+      "type": "string"
+    },
+    {
+      "key": "observe_frequency",
+      "regex": "^##\\.OBSERVE FREQUENCY=(.+)",
+      "type": "float"
+    },
+    {
+      "key": "observe_nucleus",
+      "regex": "^##\\.OBSERVE NUCLEUS=(.+)",
+      "type": "string"
+    },
+    {
+      "key": "xpoints",
+      "regex": "^##XYPOINTS=\\((.+)\\)",
+      "type": "string"
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "id": "mztab_default",
+  "description": "mzTab — PSI's tab-separated reporting format. Metadata lines start with 'MTD'.",
+  "format": "mzTab",
+  "format_parser": "text",
+  "detection": {
+    "extensions": [".mzTab", ".mztab"]
+  },
+  "fields": [
+    {
+      "key": "mztab_version",
+      "regex": "^MTD\\s+mzTab-version\\s+(.+)",
+      "type": "string"
+    },
+    {
+      "key": "mztab_mode",
+      "regex": "^MTD\\s+mzTab-mode\\s+(.+)",
+      "type": "string"
+    },
+    {
+      "key": "mztab_type",
+      "regex": "^MTD\\s+mzTab-type\\s+(.+)",
+      "type": "string"
+    },
+    {
+      "key": "software",
+      "regex": "^MTD\\s+software\\[1\\]\\s+(.+)",
+      "type": "string"
+    },
+    {
+      "key": "software_version",
+      "regex": "^MTD\\s+software\\[1\\]-version\\s+(.+)",
+      "type": "string"
+    },
+    {
+      "key": "instrument",
+      "regex": "^MTD\\s+instrument\\[1\\]\\s+(.+)",
+      "type": "string"
+    },
+    {
+      "key": "sample_species",
+      "regex": "^MTD\\s+sample\\[1\\]-species\\s+(.+)",
+      "type": "string"
+    },
+    {
+      "key": "contact_name",
+      "regex": "^MTD\\s+contact\\[1\\]-name\\s+(.+)",
+      "type": "string"
+    }
+  ]
+}

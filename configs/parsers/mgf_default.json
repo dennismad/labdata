@@ -1,0 +1,42 @@
+{
+  "id": "mgf_default",
+  "description": "Mascot Generic Format (MGF) peak lists. Text-based, one BEGIN IONS / END IONS block per spectrum.",
+  "format": "MGF",
+  "format_parser": "text",
+  "detection": {
+    "extensions": [".mgf"],
+    "magic_bytes": "BEGIN"
+  },
+  "fields": [
+    {
+      "key": "title",
+      "regex": "^TITLE=(.+)$",
+      "type": "string",
+      "multi": true
+    },
+    {
+      "key": "charge",
+      "regex": "^CHARGE=(\\d+)\\+?",
+      "type": "int",
+      "multi": true
+    },
+    {
+      "key": "precursor_mz",
+      "regex": "^PEPMASS=([\\d.]+)",
+      "type": "float",
+      "multi": true
+    },
+    {
+      "key": "precursor_intensity",
+      "regex": "^PEPMASS=[\\d.]+\\s+([\\d.eE+-]+)",
+      "type": "float",
+      "multi": true
+    },
+    {
+      "key": "retention_time",
+      "regex": "^RTINSECONDS=([\\d.]+)",
+      "type": "float",
+      "multi": true
+    }
+  ]
+}

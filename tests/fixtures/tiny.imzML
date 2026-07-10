@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<indexedmzML xmlns="http://psi.hupo.org/ms/mzml">
+  <mzML id="imzml_test" version="1.1.0">
+    <cvList count="1">
+      <cv id="PSI-MS" fullName="PSI-MS" URI="https://www.ebi.ac.uk/ols/ontologies/ms"/>
+    </cvList>
+    <fileDescription>
+      <fileContent>
+        <cvParam cvRef="PSI-MS" accession="MS:1000579" name="MS1 spectrum"/>
+      </fileContent>
+      <sourceFileList count="1">
+        <sourceFile id="sf1" name="imzml_test.imzML" location="file:///data">
+          <cvParam cvRef="PSI-MS" accession="MS:1000568" name="mzML format"/>
+        </sourceFile>
+      </sourceFileList>
+    </fileDescription>
+    <referenceableParamGroupList count="0"/>
+    <sampleList count="1">
+      <sample id="s1" name="Tissue_Slide_3">
+        <cvParam cvRef="PSI-MS" accession="MS:1000004" name="sample"/>
+      </sample>
+    </sampleList>
+    <softwareList count="1">
+      <software id="sw1" version="1.0">
+        <cvParam cvRef="PSI-MS" accession="MS:1000615" name="ProteoWizard software"/>
+      </software>
+    </softwareList>
+    <instrumentConfigurationList count="1">
+      <instrumentConfiguration id="ic1">
+        <cvParam cvRef="PSI-MS" accession="MS:1000031" name="instrument model" value="Bruker timsTOF"/>
+      </instrumentConfiguration>
+    </instrumentConfigurationList>
+    <dataProcessingList count="1">
+      <dataProcessing id="dp1">
+        <processingMethod order="1">
+          <cvParam cvRef="PSI-MS" accession="MS:1000544" name="centroid spectrum"/>
+        </processingMethod>
+      </dataProcessing>
+    </dataProcessingList>
+    <run id="r1" startTimeStamp="2026-05-01T12:00:00Z" defaultInstrumentConfigurationRef="ic1" sampleRef="s1">
+      <spectrumList count="1" defaultDataProcessingRef="dp1">
+        <spectrum id="scan=1" index="0" defaultArrayLength="0">
+          <cvParam cvRef="PSI-MS" accession="MS:1000511" name="ms level" value="1"/>
+          <cvParam cvRef="PSI-MS" accession="MS:1000130" name="positive scan"/>
+          <scanList count="1">
+            <scan>
+              <cvParam cvRef="PSI-MS" accession="MS:1000824" name="pixel x position" value="10"/>
+              <cvParam cvRef="PSI-MS" accession="MS:1000825" name="pixel y position" value="20"/>
+            </scan>
+          </scanList>
+          <binaryDataArrayList count="0"/>
+        </spectrum>
+      </spectrumList>
+    </run>
+  </mzML>
+</indexedmzML>

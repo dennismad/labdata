@@ -1,0 +1,17 @@
+MTD	mzTab-version	1.0.0
+MTD	mzTab-mode	Summary
+MTD	mzTab-type	Identification
+MTD	software[1]	Mascot
+MTD	software[1]-version	2.6.0
+MTD	contact[1]-name	Dennis Madsen
+MTD	contact[1]-email	dennis@example.com
+MTD	sample[1]-species	Homo sapiens
+MTD	instrument[1]	Q Exactive Plus
+MTD	instrument[1]-source	electrospray ionization
+MTD	assay[1]	SA-007
+MTD	study_variable[1]	WT
+PRH	accession	unit	protein_search_engine_score[1]
+PRT	sp|P12345	ND	100.0
+PRT	sp|P67890	ND	85.5
+SMH	smiles	inchi_key	database_identifier	chemical_formula	smiles_score	rank
+SML	C(C(=O)O)N	CXGSKJPYBSQNGW-UHFFFAOYSA-N	HMDB0000123	C2H5NO2	0.95	1

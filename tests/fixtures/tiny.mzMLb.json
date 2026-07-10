@@ -1,0 +1,19 @@
+{
+  "format": "mzMLb",
+  "source_mzmlb": "run1.mzMLb",
+  "instrument": {
+    "model": "Q Exactive Plus",
+    "vendor": "Thermo Fisher Scientific"
+  },
+  "ionization": {
+    "type": "electrospray ionization",
+    "polarity": "positive"
+  },
+  "acquisition": {
+    "start_time": "2026-04-15T10:00:00Z",
+    "scan_count": 1234
+  },
+  "sample": {
+    "name": "Sample_001"
+  }
+}

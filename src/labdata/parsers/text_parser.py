@@ -38,7 +38,7 @@ class TextParser(Parser):
         self, content: str, field: FieldExtraction, config: ParserConfigSpec
     ) -> list[ExtractedValue]:
         try:
-            pattern = re.compile(field.regex)
+            pattern = re.compile(field.regex, re.MULTILINE)
         except re.error as e:
             raise ParserError(
                 f"Field {field.key!r} has invalid regex: {e}"

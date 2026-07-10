@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mzData version="1.05" accession="MS:0000011" xmlns="http://psi.hupo.org/ms/mzdata">
+  <cvLookup cvLabel="PSI-MS" fullName="PSI-MS" URI="https://www.ebi.ac.uk/ols/ontologies/ms"/>
+  <fileContent>
+    <cvParam cvLabel="PSI-MS" accession="MS:1000579" name="MS1 spectrum"/>
+  </fileContent>
+  <dataProcessing>
+    <software>
+      <name>ProteoWizard</name>
+      <version>4.0</version>
+    </software>
+  </dataProcessing>
+  <instrument>
+    <instrumentName>Waters Q-Tof micro</instrumentName>
+    <source>
+      <cvParam cvLabel="PSI-MS" accession="MS:1000557" name="electrospray ionization"/>
+    </source>
+    <analyzerList count="1">
+      <analyzer>
+        <cvParam cvLabel="PSI-MS" accession="MS:1000081" name="quadrupole"/>
+      </analyzer>
+    </analyzerList>
+    <detector>
+      <cvParam cvLabel="PSI-MS" accession="MS:1000118" name="microchannel plate detector"/>
+    </detector>
+  </instrument>
+  <sample>
+    <sampleName>SA-007</sampleName>
+  </sample>
+  <spectrumList count="1">
+    <spectrum id="1">
+      <cvParam cvLabel="PSI-MS" accession="MS:1000511" name="ms level" value="1"/>
+      <cvParam cvLabel="PSI-MS" accession="MS:1000130" name="positive scan"/>
+      <spectrumInstrument msLevel="1" msRetentionTime="PT1.5S">
+        <cvParam cvLabel="PSI-MS" accession="MS:1000016" name="scan start time" value="1.5"/>
+      </spectrumInstrument>
+      <precursorList count="0"/>
+      <mzArrayBinary>
+        <data precision="32" endian="little">AAAA</data>
+      </mzArrayBinary>
+      <intenArrayBinary>
+        <data precision="32" endian="little">BBBB</data>
+      </intenArrayBinary>
+    </spectrum>
+  </spectrumList>
+</mzData>

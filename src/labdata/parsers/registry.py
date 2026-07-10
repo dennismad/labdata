@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 from labdata.parsers.base import Parser
+from labdata.parsers.fcs_parser import FCSParser
 from labdata.parsers.json_parser import JsonParser
+from labdata.parsers.netcdf_parser import NetCDFParser
 from labdata.parsers.text_parser import TextParser
 from labdata.parsers.xml_parser import XmlParser
 
@@ -10,6 +12,8 @@ _REGISTRY: dict[str, type[Parser]] = {
     "xml": XmlParser,
     "json": JsonParser,
     "text": TextParser,
+    "netcdf": NetCDFParser,
+    "fcs": FCSParser,
 }
 
 
