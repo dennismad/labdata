@@ -19,6 +19,8 @@ both in a faceted web search.
   export of computed extractions.
 - **CLI** for migrations, ontology load, ingestion, and re-running
   extractors.
+- **Ingestion history** with durable per-file outcomes, parser/extractor errors,
+  timing, duplicate/skip counts, and browser-based retry.
 - **PostgreSQL** storage with proper FKs, a GIN index on the JSONB
   extraction data, and an Alembic migration history.
 - **Automated unit, PostgreSQL integration, web, and end-to-end tests** plus
@@ -86,6 +88,8 @@ labdata
   (`?ontology=PSI-MS`), focus a specific term (`?focus=MS:1000031`),
   navigate the parent / child hierarchy. Linked from every term pill
   in the UI.
+- **`/ingestion/runs`** — ingestion history. Inspect each CLI run, individual
+  file outcomes and extraction errors, then retry failed or skipped items.
 - **`/healthz` / `/readyz`** — unauthenticated liveness and database/config
   readiness probes. Normal responses include `X-Request-ID`.
 

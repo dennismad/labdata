@@ -122,6 +122,7 @@ class RawFile(Base):
     extractions: Mapped[list[Extraction]] = relationship(
         "Extraction", back_populates="file", cascade="all, delete-orphan"
     )
+    ingestion_items: Mapped[list[IngestionItem]] = relationship(back_populates="file")
 
 
 class FileMetadata(Base):
@@ -200,3 +201,74 @@ class Extraction(Base):
     )
 
     file: Mapped[RawFile] = relationship(back_populates="extractions")
+
+
+class IngestionRun(Base):
+    """One user-visible invocation of the ingestion workflow."""
+
+    __tablename__ = "ingestion_runs"
+    __table_args__ = (
+        Index("ix_ingestion_runs_started_at", "started_at"),
+        Index("ix_ingestion_runs_status", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source: Mapped[str] = mapped_column(String(2000), nullable=False)
+    source_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    pattern: Mapped[str] = mapped_column(String(500), nullable=False, default="*")
+    recursive: Mapped[bool] = mapped_column(nullable=False, default=True)
+    run_extractions: Mapped[bool] = mapped_column(nullable=False, default=True)
+    status: Mapped[str] = mapped_column(String(40), nullable=False, default="running")
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    total_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    ingested_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    duplicate_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    skipped_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    error_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+    items: Mapped[list[IngestionItem]] = relationship(
+        back_populates="run", cascade="all, delete-orphan"
+    )
+
+
+class IngestionItem(Base):
+    """Persisted outcome for one path processed in an ingestion run."""
+
+    __tablename__ = "ingestion_items"
+    __table_args__ = (
+        Index("ix_ingestion_items_run_id", "run_id"),
+        Index("ix_ingestion_items_status", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_id: Mapped[int] = mapped_column(
+        ForeignKey("ingestion_runs.id", ondelete="CASCADE"), nullable=False
+    )
+    file_id: Mapped[int | None] = mapped_column(
+        ForeignKey("raw_files.id", ondelete="SET NULL"), nullable=True
+    )
+    retry_of_id: Mapped[int | None] = mapped_column(
+        ForeignKey("ingestion_items.id", ondelete="SET NULL"), nullable=True
+    )
+    source_path: Mapped[str] = mapped_column(String(2000), nullable=False)
+    status: Mapped[str] = mapped_column(String(40), nullable=False)
+    content_hash: Mapped[str | None] = mapped_column(String(64))
+    config_id: Mapped[str | None] = mapped_column(String(200))
+    error: Mapped[str | None] = mapped_column(Text)
+    skipped_reason: Mapped[str | None] = mapped_column(Text)
+    extraction_outcomes: Mapped[list[dict[str, object]]] = mapped_column(
+        JSONB, nullable=False, default=list
+    )
+    duration_ms: Mapped[float | None] = mapped_column(nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    run: Mapped[IngestionRun] = relationship(back_populates="items")
+    file: Mapped[RawFile | None] = relationship(back_populates="ingestion_items")
+    retry_of: Mapped[IngestionItem | None] = relationship(
+        "IngestionItem", remote_side="IngestionItem.id"
+    )

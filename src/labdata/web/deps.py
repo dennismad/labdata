@@ -41,7 +41,12 @@ def _pretty_json(value: Any) -> str:
     return json.dumps(value, indent=2, default=str, sort_keys=True)
 
 
+def _basename(value: str | None) -> str:
+    return Path(value).name if value else ""
+
+
 templates.env.filters["format_dt"] = _format_dt
 templates.env.filters["short_hash"] = _short_hash
 templates.env.filters["headline"] = _headline_for_file
 templates.env.filters["pretty_json"] = _pretty_json
+templates.env.filters["basename"] = _basename

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Ingestion history &middot; LabData{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Ingestion history</h1>
+    <p class="muted">{{ total }} recorded run{% if total != 1 %}s{% endif %}</p>
+  </div>
+</header>
+
+{% if runs %}
+<table class="results-table ingestion-table">
+  <thead>
+    <tr>
+      <th>Run</th><th>Started</th><th>Source</th><th>Status</th>
+      <th>Files</th><th>Ingested</th><th>Duplicates</th><th>Skipped</th><th>Errors</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for run in runs %}
+    <tr>
+      <td><a href="/ingestion/runs/{{ run.id }}">#{{ run.id }}</a></td>
+      <td>{{ run.started_at | format_dt('%Y-%m-%d %H:%M:%S') }}</td>
+      <td><code>{{ run.source | basename }}</code></td>
+      <td><span class="status status-{{ run.status }}">{{ run.status | replace('_', ' ') }}</span></td>
+      <td>{{ run.total_count }}</td>
+      <td>{{ run.ingested_count }}</td>
+      <td>{{ run.duplicate_count }}</td>
+      <td>{{ run.skipped_count }}</td>
+      <td>{{ run.error_count }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty-state">No ingestion runs have been recorded yet. Use <code>labdata ingest run PATH</code>.</p>
+{% endif %}
+
+{% if page_count > 1 %}
+<nav class="pagination">
+  {% if page > 1 %}<a href="?page={{ page - 1 }}">Previous</a>{% endif %}
+  <span>Page {{ page }} of {{ page_count }}</span>
+  {% if page < page_count %}<a href="?page={{ page + 1 }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

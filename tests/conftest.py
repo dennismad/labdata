@@ -40,6 +40,7 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
         "test_extractions_ui.py",
         "test_extractors.py",
         "test_ingest_pipeline.py",
+        "test_ingestion_history.py",
         "test_ontology.py",
         "test_ontology_browser.py",
         "test_web.py",
@@ -198,8 +199,8 @@ def clean_db(loaded_ontologies):
     with factory() as s:
         s.execute(
             text(
-                "TRUNCATE TABLE file_metadata, samples, raw_files, instruments, "
-                "parser_configs RESTART IDENTITY CASCADE"
+                "TRUNCATE TABLE ingestion_items, ingestion_runs, file_metadata, samples, "
+                "raw_files, instruments, parser_configs RESTART IDENTITY CASCADE"
             )
         )
         s.commit()
@@ -207,8 +208,8 @@ def clean_db(loaded_ontologies):
     with factory() as s:
         s.execute(
             text(
-                "TRUNCATE TABLE file_metadata, samples, raw_files, instruments, "
-                "parser_configs RESTART IDENTITY CASCADE"
+                "TRUNCATE TABLE ingestion_items, ingestion_runs, file_metadata, samples, "
+                "raw_files, instruments, parser_configs RESTART IDENTITY CASCADE"
             )
         )
         s.commit()

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Ingestion run #{{ run.id }} &middot; LabData{% endblock %}
+{% block content %}
+<article class="ingestion-detail">
+  <header class="page-header">
+    <div>
+      <a class="button-link" href="/ingestion/runs">&laquo; Ingestion history</a>
+      <h1>Ingestion run #{{ run.id }}</h1>
+      <p><span class="status status-{{ run.status }}">{{ run.status | replace('_', ' ') }}</span></p>
+    </div>
+  </header>
+
+  <section class="info">
+    <dl>
+      <dt>Source</dt><dd><code>{{ run.source | basename }}</code></dd>
+      <dt>Type</dt><dd>{{ run.source_type }}</dd>
+      <dt>Started</dt><dd>{{ run.started_at | format_dt('%Y-%m-%d %H:%M:%S %Z') }}</dd>
+      <dt>Completed</dt><dd>{{ run.completed_at | format_dt('%Y-%m-%d %H:%M:%S %Z') }}</dd>
+      <dt>Pattern</dt><dd><code>{{ run.pattern }}</code></dd>
+      <dt>Extractions</dt><dd>{{ 'enabled' if run.run_extractions else 'disabled' }}</dd>
+    </dl>
+  </section>
+
+  <div class="run-summary">
+    <span><strong>{{ run.total_count }}</strong> files</span>
+    <span><strong>{{ run.ingested_count }}</strong> ingested</span>
+    <span><strong>{{ run.duplicate_count }}</strong> duplicates</span>
+    <span><strong>{{ run.skipped_count }}</strong> skipped</span>
+    <span><strong>{{ run.error_count }}</strong> errors</span>
+  </div>
+
+  <section>
+    <h2>Files</h2>
+    {% if items %}
+    <table class="results-table ingestion-items">
+      <thead><tr><th>File</th><th>Status</th><th>Config</th><th>Duration</th><th>Details</th><th></th></tr></thead>
+      <tbody>
+      {% for item in items %}
+        <tr>
+          <td>
+            {% if item.file_id %}<a href="/files/{{ item.file_id }}">{{ item.source_path | basename }}</a>
+            {% else %}<code>{{ item.source_path | basename }}</code>{% endif %}
+            {% if item.retry_of_id %}<small class="muted">retry of item #{{ item.retry_of_id }}</small>{% endif %}
+          </td>
+          <td><span class="status status-{{ item.status }}">{{ item.status | replace('_', ' ') }}</span></td>
+          <td>{{ item.config_id or '&mdash;' | safe }}</td>
+          <td>{% if item.duration_ms is not none %}{{ item.duration_ms | round(1) }} ms{% else %}&mdash;{% endif %}</td>
+          <td>
+            {% if item.error %}<span class="error-text">{{ item.error }}</span>
+            {% elif item.skipped_reason %}<span class="muted">{{ item.skipped_reason }}</span>
+            {% elif item.extraction_outcomes %}
+              <details><summary>{{ item.extraction_outcomes | length }} extractor outcomes</summary>
+                <ul class="outcome-list">
+                {% for outcome in item.extraction_outcomes %}
+                  <li><strong>{{ outcome.extractor }}</strong>: {{ outcome.status }}{% if outcome.error %} &mdash; {{ outcome.error }}{% endif %}</li>
+                {% endfor %}
+                </ul>
+              </details>
+            {% else %}&mdash;{% endif %}
+          </td>
+          <td>
+            {% if item.status in ['error', 'no_config', 'ingested_with_errors'] %}
+            <form method="post" action="/ingestion/items/{{ item.id }}/retry">
+              <button class="button" type="submit">Retry</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="empty-state">No files matched this run.</p>{% endif %}
+  </section>
+</article>
+{% endblock %}

@@ -54,6 +54,7 @@ class IngestResult:
     error: str | None = None
     skipped_reason: str | None = None
     extraction_outcomes: list[ExtractionOutcome] = field(default_factory=list)
+    duration_ms: float | None = None
 
 
 def ingest_file(
@@ -69,6 +70,7 @@ def ingest_file(
     result = _ingest_file(
         session, path, configs, run_extractions=run_extractions
     )
+    result.duration_ms = round((time.perf_counter() - started) * 1000, 2)
     try:
         size_bytes = path.stat().st_size
     except OSError:
@@ -80,7 +82,7 @@ def ingest_file(
             "file_name": path.name,
             "size_bytes": size_bytes,
             "outcome": result.status,
-            "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+            "duration_ms": result.duration_ms,
         },
     )
     return result

@@ -131,7 +131,7 @@ def ingest_run(
 
     from labdata.config.settings import get_settings
     from labdata.db.session import session_scope
-    from labdata.ingest.pipeline import ingest_path
+    from labdata.ingest.tracking import ingest_path_tracked
 
     settings = get_settings()
     console = Console()
@@ -140,7 +140,7 @@ def ingest_run(
         raise typer.Exit(code=1)
 
     with console.status("Ingesting..."), session_scope() as session:
-        results = ingest_path(
+        run, results = ingest_path_tracked(
             session,
             path,
             settings.parsers_dir,
@@ -149,7 +149,7 @@ def ingest_run(
             run_extractions=not no_extract,
         )
 
-    table = Table(title=f"Ingested from {path}")
+    table = Table(title=f"Ingestion run #{run.id} from {path}")
     table.add_column("Status", style="cyan")
     table.add_column("Path", style="white")
     table.add_column("File ID", justify="right", style="green")
@@ -163,6 +163,7 @@ def ingest_run(
         counts[r.status] = counts.get(r.status, 0) + 1
     summary = ", ".join(f"{k}={v}" for k, v in sorted(counts.items()))
     console.print(f"[bold]Summary:[/bold] {summary or 'no files matched'}")
+    console.print(f"[bold]History:[/bold] /ingestion/runs/{run.id}")
 
 
 @extract_app.command("run")
