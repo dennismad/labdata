@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Analytics &middot; LabData{% endblock %}
+{% block content %}
+<article class="analytics-dashboard">
+  <header class="page-header">
+    <div>
+      <h1>Cross-file analytics</h1>
+      <p class="muted">Catalog coverage and comparable summary metrics from the latest extractor versions.</p>
+    </div>
+  </header>
+
+  <section class="analytics-cards" aria-label="Catalog summary">
+    <div class="analytics-card"><span>Files</span><strong>{{ analytics.catalog.total_files | format_number }}</strong></div>
+    <div class="analytics-card"><span>Managed data</span><strong>{{ analytics.catalog.total_bytes | format_bytes }}</strong></div>
+    <div class="analytics-card"><span>With extractions</span><strong>{{ analytics.catalog.files_with_extractions | format_number }}</strong></div>
+    <div class="analytics-card"><span>Formats</span><strong>{{ analytics.catalog.format_count | format_number }}</strong></div>
+    <div class="analytics-card"><span>Instruments</span><strong>{{ analytics.catalog.instrument_count | format_number }}</strong></div>
+    <div class="analytics-card"><span>Extraction records</span><strong>{{ analytics.catalog.extraction_rows | format_number }}</strong></div>
+  </section>
+
+  {% if analytics.catalog.total_files %}
+    <section class="analytics-section">
+      <h2>Extracted measurements</h2>
+      {% if analytics.metrics %}
+      <div class="metric-grid">
+        {% for metric in analytics.metrics %}
+        <div class="metric-card">
+          <span>{{ metric.label }}</span>
+          <strong>{{ metric.total | format_number }} <small>{{ metric.unit }}</small></strong>
+          <dl>
+            <dt>Average/file</dt><dd>{{ metric.average | format_number }}</dd>
+            <dt>Range</dt><dd>{{ metric.minimum | format_number }}&ndash;{{ metric.maximum | format_number }}</dd>
+            <dt>Files</dt><dd>{{ metric.file_count | format_number }}</dd>
+          </dl>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}<p class="empty-state">No numeric extraction summaries are available yet.</p>{% endif %}
+    </section>
+
+    <div class="analytics-columns">
+      <section class="analytics-section">
+        <h2>Formats</h2>
+        <table class="analytics-table">
+          <thead><tr><th>Format</th><th>Files</th><th>Extracted</th><th>Size</th></tr></thead>
+          <tbody>
+          {% for row in analytics.formats %}
+            <tr>
+              <td><a href="/?file_format={{ row.label | urlencode }}">{{ row.label }}</a></td>
+              <td>{{ row.file_count | format_number }}</td>
+              <td>{{ row.extracted_files | format_number }}</td>
+              <td>{{ row.total_bytes | format_bytes }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <section class="analytics-section">
+        <h2>Instruments</h2>
+        {% if analytics.instruments %}
+        <table class="analytics-table">
+          <thead><tr><th>Instrument</th><th>Files</th><th>Size</th></tr></thead>
+          <tbody>
+          {% for row in analytics.instruments %}
+            <tr><td>{{ row.label }}</td><td>{{ row.file_count | format_number }}</td><td>{{ row.total_bytes | format_bytes }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}<p class="empty-state">No instrument metadata is available yet.</p>{% endif %}
+      </section>
+    </div>
+  {% else %}
+    <p class="empty-state analytics-empty">Ingest files to populate cross-file analytics.</p>
+  {% endif %}
+</article>
+{% endblock %}

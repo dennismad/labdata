@@ -8,6 +8,18 @@
   </div>
 </header>
 
+<section class="upload-panel" aria-labelledby="upload-heading">
+  <div>
+    <h2 id="upload-heading">Upload raw data files</h2>
+    <p class="muted">Files are archived in managed storage and recorded as one ingestion run.</p>
+  </div>
+  <form method="post" action="/ingestion/upload" enctype="multipart/form-data">
+    <input type="file" name="files" multiple required>
+    <label><input type="checkbox" name="run_extractions" value="true" checked> Run extractors</label>
+    <button class="button" type="submit">Upload batch</button>
+  </form>
+</section>
+
 {% if runs %}
 <table class="results-table ingestion-table">
   <thead>
@@ -33,7 +45,7 @@
   </tbody>
 </table>
 {% else %}
-<p class="empty-state">No ingestion runs have been recorded yet. Use <code>labdata ingest run PATH</code>.</p>
+<p class="empty-state">No ingestion runs have been recorded yet. Upload a file above or use <code>labdata ingest run PATH</code>.</p>
 {% endif %}
 
 {% if page_count > 1 %}

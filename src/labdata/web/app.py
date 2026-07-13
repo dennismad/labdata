@@ -18,6 +18,7 @@ from labdata.config.settings import get_settings
 from labdata.db.session import get_session_factory
 from labdata.observability import configure_logging
 from labdata.web.deps import STATIC_DIR
+from labdata.web.routes import analytics as analytics_routes
 from labdata.web.routes import files as files_routes
 from labdata.web.routes import ingestion as ingestion_routes
 from labdata.web.routes import ontology as ontology_routes
@@ -133,6 +134,7 @@ def create_app() -> FastAPI:
         return JSONResponse({"status": "ready"})
 
     app.include_router(search_routes.router)
+    app.include_router(analytics_routes.router)
     app.include_router(files_routes.router)
     app.include_router(ingestion_routes.router)
     app.include_router(ontology_routes.router)

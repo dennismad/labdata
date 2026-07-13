@@ -15,12 +15,12 @@ both in a faceted web search.
   3.0/3.1, mzMLb JSON sidecar. Nine extractors compute JSONB
   summaries on top.
 - **Web UI** with GIN-indexed PostgreSQL full-text search, a Summary column
-  showing each file's headline, an ontology browser, and JSON / CSV
-  export of computed extractions.
+  showing each file's headline, a cross-file analytics dashboard, an ontology
+  browser, and JSON / CSV export of computed extractions.
 - **CLI** for migrations, ontology load, ingestion, and re-running
   extractors.
 - **Ingestion history** with durable per-file outcomes, parser/extractor errors,
-  timing, duplicate/skip counts, and browser-based retry.
+  timing, duplicate/skip counts, browser upload, and browser-based retry.
 - **PostgreSQL** storage with proper FKs, a GIN index on the JSONB
   extraction data, and an Alembic migration history.
 - **Automated unit, PostgreSQL integration, web, and end-to-end tests** plus
@@ -88,8 +88,13 @@ labdata
   (`?ontology=PSI-MS`), focus a specific term (`?focus=MS:1000031`),
   navigate the parent / child hierarchy. Linked from every term pill
   in the UI.
-- **`/ingestion/runs`** — ingestion history. Inspect each CLI run, individual
-  file outcomes and extraction errors, then retry failed or skipped items.
+- **`/ingestion/runs`** — upload raw data files in batches and inspect ingestion history.
+  Review individual file outcomes and extraction errors, then retry failed or
+  skipped items. Each file is limited by `LABDATA_UPLOAD_MAX_BYTES` (10 GiB by
+  default), each batch by `LABDATA_UPLOAD_MAX_FILES` (100 by default), and
+  successful files move into managed content-addressed storage.
+- **`/analytics`** — catalog totals, format and instrument breakdowns, and
+  database-aggregated measurements from the latest version of each extractor.
 - **`/healthz` / `/readyz`** — unauthenticated liveness and database/config
   readiness probes. Normal responses include `X-Request-ID`.
 
@@ -276,6 +281,8 @@ or a `.env` file. See `src/labdata/config/settings.py` for the schema.
 |---|---|---|
 | `LABDATA_DATABASE_URL` | `postgresql+psycopg://labdata:labdata@localhost:5433/labdata` | SQLAlchemy URL |
 | `LABDATA_STORAGE_ROOT` | `/var/lib/labdata/files` | Managed content-addressed raw-file archive |
+| `LABDATA_UPLOAD_MAX_BYTES` | `10737418240` | Maximum size of one browser upload (10 GiB) |
+| `LABDATA_UPLOAD_MAX_FILES` | `100` | Maximum files in one browser upload batch |
 | `LABDATA_CONFIGS_DIR` | `./configs` | Parser + ontology configs |
 | `LABDATA_WEB_HOST` | `0.0.0.0` | Web server host |
 | `LABDATA_WEB_PORT` | `8000` | Web server port |

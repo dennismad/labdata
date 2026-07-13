@@ -320,6 +320,31 @@ details.term-details[open] .term-popover .muted { color: var(--muted); }
 /* Ingestion history ----------------------------------------------------- */
 .page-header { display: flex; justify-content: space-between; align-items: start; margin-bottom: 1rem; }
 .page-header h1 { margin-bottom: 0.25rem; }
+.upload-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+}
+.upload-panel h2, .upload-panel p { margin: 0; }
+.upload-panel form { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.upload-panel label { white-space: nowrap; }
+.upload-panel .button {
+  border: 0;
+  border-radius: 4px;
+  padding: 0.5rem 0.85rem;
+  color: #fff;
+  background: var(--accent);
+  cursor: pointer;
+}
+@media (max-width: 800px) {
+  .upload-panel { align-items: stretch; flex-direction: column; }
+}
 .ingestion-table, .ingestion-items { width: 100%; }
 .status {
   display: inline-block;
@@ -341,3 +366,54 @@ details.term-details[open] .term-popover .muted { color: var(--muted); }
 .error-text { color: #991b1b; }
 .outcome-list { margin: 0.4rem 0 0; padding-left: 1.2rem; }
 .ingestion-items form { margin: 0; }
+
+/* Cross-file analytics -------------------------------------------------- */
+.analytics-cards, .metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.75rem;
+}
+.analytics-card, .metric-card, .analytics-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.analytics-card { padding: 0.85rem 1rem; }
+.analytics-card span, .metric-card > span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.analytics-card strong {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 1.35rem;
+}
+.analytics-section { padding: 1rem; margin-top: 1rem; overflow-x: auto; }
+.analytics-section h2 { margin: 0 0 0.75rem; font-size: 1rem; }
+.metric-card { padding: 0.85rem 1rem; }
+.metric-card strong { display: block; margin: 0.2rem 0 0.55rem; font-size: 1.15rem; }
+.metric-card strong small { color: var(--muted); font-size: 0.75rem; font-weight: 400; }
+.metric-card dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.2rem 0.75rem;
+  margin: 0;
+  font-size: 0.78rem;
+}
+.metric-card dt { color: var(--muted); }
+.metric-card dd { margin: 0; text-align: right; }
+.analytics-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.analytics-table { width: 100%; border-collapse: collapse; }
+.analytics-table th, .analytics-table td {
+  padding: 0.45rem 0.55rem;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+}
+.analytics-table th { color: var(--muted); font-size: 0.78rem; }
+.analytics-table th:first-child, .analytics-table td:first-child { text-align: left; }
+.analytics-table tbody tr:last-child td { border-bottom: 0; }
+.analytics-empty { margin-top: 1rem; }
+@media (max-width: 800px) {
+  .analytics-columns { grid-template-columns: 1fr; }
+}

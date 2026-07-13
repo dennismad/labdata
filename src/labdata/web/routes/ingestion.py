@@ -2,16 +2,18 @@
 from __future__ import annotations
 
 from collections.abc import Generator
+from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from labdata.config.settings import get_settings
 from labdata.db.models import IngestionItem, IngestionRun
-from labdata.ingest.tracking import retry_item_tracked
+from labdata.ingest.tracking import ingest_uploaded_files_tracked, retry_item_tracked
 from labdata.web.deps import templates
+from labdata.web.uploads import UploadTooLargeError, discard_staged_upload, stage_upload
 
 router = APIRouter(prefix="/ingestion")
 
@@ -54,6 +56,63 @@ def ingestion_runs(
             "page_count": (total + page_size - 1) // page_size if total else 0,
         },
     )
+
+
+@router.post("/upload")
+def upload_file(
+    session: SessionDep,
+    files: Annotated[list[UploadFile], File()],
+    run_extractions: Annotated[str | None, Form()] = None,
+) -> RedirectResponse:
+    """Stage and synchronously ingest one browser-uploaded file batch."""
+    settings = get_settings()
+    staged: list[tuple[Path, str]] = []
+    try:
+        if len(files) > settings.upload_max_files:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Upload contains more than {settings.upload_max_files} files",
+            )
+        for upload in files:
+            staged_path = stage_upload(
+                upload.file,
+                upload.filename,
+                settings.storage_root,
+                settings.upload_max_bytes,
+            )
+            staged.append((staged_path, staged_path.name))
+    except UploadTooLargeError as exc:
+        for path, _ in staged:
+            discard_staged_upload(path, settings.storage_root)
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
+    except ValueError as exc:
+        for path, _ in staged:
+            discard_staged_upload(path, settings.storage_root)
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except OSError as exc:
+        for path, _ in staged:
+            discard_staged_upload(path, settings.storage_root)
+        raise HTTPException(status_code=507, detail="Could not stage uploaded file") from exc
+    finally:
+        for upload in files:
+            upload.file.close()
+
+    staged_uploads = [(path, name) for path, name in staged]
+    try:
+        run, results = ingest_uploaded_files_tracked(
+            session,
+            staged_uploads,
+            settings.parsers_dir,
+            run_extractions=run_extractions is not None,
+        )
+    except Exception:
+        for path, _ in staged_uploads:
+            discard_staged_upload(path, settings.storage_root)
+        raise
+    for (path, _), result in zip(staged_uploads, results, strict=True):
+        if result.file_id is not None:
+            discard_staged_upload(path, settings.storage_root)
+    return RedirectResponse(url=f"/ingestion/runs/{run.id}", status_code=303)
 
 
 @router.get("/runs/{run_id}", response_class=HTMLResponse)

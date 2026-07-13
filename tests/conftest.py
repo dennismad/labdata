@@ -34,6 +34,7 @@ def pytest_configure(config: pytest.Config) -> None:
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     """Label database and end-to-end tiers for selective local runs."""
     integration_modules = {
+        "test_analytics.py",
         "test_auth.py",
         "test_e2e.py",
         "test_extraction.py",

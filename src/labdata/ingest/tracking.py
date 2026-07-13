@@ -68,6 +68,31 @@ def retry_item_tracked(
     )
 
 
+def ingest_uploaded_files_tracked(
+    session: Session,
+    uploads: list[tuple[Path, str]],
+    configs_dir: Path,
+    *,
+    run_extractions: bool = True,
+) -> tuple[IngestionRun, list[IngestResult]]:
+    """Ingest staged browser uploads as one consolidated tracked run."""
+    source = (
+        uploads[0][1]
+        if len(uploads) == 1
+        else f"{len(uploads)} browser-uploaded files"
+    )
+    return _track_paths(
+        session,
+        [path for path, _ in uploads],
+        configs_dir,
+        source=source,
+        source_type="upload",
+        pattern="*",
+        recursive=False,
+        run_extractions=run_extractions,
+    )
+
+
 def _track_paths(
     session: Session,
     paths: list[Path],
@@ -104,7 +129,19 @@ def _track_paths(
             log.exception("unhandled tracked ingestion failure for %s", path)
             result = IngestResult(path, "error", error=f"unhandled error: {exc}")
 
-        item = _item_from_result(run.id, result, retry_of_id=retry_of_id)
+        source_path = result.path
+        if result.file_id is not None:
+            from labdata.db.models import RawFile
+
+            raw_file = session.get(RawFile, result.file_id)
+            if raw_file is not None:
+                source_path = Path(raw_file.path)
+        item = _item_from_result(
+            run.id,
+            result,
+            source_path=source_path,
+            retry_of_id=retry_of_id,
+        )
         session.add(item)
         _increment_counts(run, result)
         session.commit()
@@ -117,7 +154,11 @@ def _track_paths(
 
 
 def _item_from_result(
-    run_id: int, result: IngestResult, *, retry_of_id: int | None
+    run_id: int,
+    result: IngestResult,
+    *,
+    source_path: Path,
+    retry_of_id: int | None,
 ) -> IngestionItem:
     outcomes = [
         {
@@ -133,7 +174,7 @@ def _item_from_result(
         run_id=run_id,
         file_id=result.file_id,
         retry_of_id=retry_of_id,
-        source_path=str(result.path),
+        source_path=str(source_path),
         status=result.status,
         content_hash=result.content_hash,
         config_id=result.config_id,

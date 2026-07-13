@@ -5,6 +5,40 @@ configuration, useful format fixtures, Alembic migrations, and good separation
 between parsing, extraction, persistence, CLI, and web routes. The suggestions
 below are ordered by expected risk and value.
 
+## Progress checklist
+
+### Engineering review (10/10 complete)
+
+- [x] Isolate destructive integration tests from development data.
+- [x] Enforce managed, content-addressed raw-file storage.
+- [x] Make ingestion concurrency-safe with structured partial-failure results.
+- [x] Secure web access and raw-file downloads.
+- [x] Add indexed PostgreSQL full-text search.
+- [x] Correct extraction version and recomputation semantics.
+- [x] Unify application version and capability documentation.
+- [x] Add reproducible CI and a hardened production image.
+- [x] Consolidate query logic and add observability/readiness checks.
+- [x] Enforce static typing and explicit test tiers.
+
+### Functionality roadmap (4/12 complete)
+
+- [x] Persistent ingestion history, per-file outcomes, and retry.
+- [x] Secure browser upload into managed storage.
+- [x] Multi-file browser batches with one consolidated ingestion run.
+- [x] Cross-file analytics dashboard for extraction summaries.
+- [ ] Extraction-value range filters in search.
+- [ ] Metadata correction with an immutable audit trail.
+- [ ] Saved searches and reusable filter links.
+- [ ] Bulk selection, manifest export, and archive download.
+- [ ] Watched-folder automatic ingestion.
+- [ ] Managed vendor-format conversion jobs.
+- [ ] Full ontology import and update workflow.
+- [ ] Project workspaces with users, roles, and per-record access.
+
+The functionality list is ordered for incremental delivery. Later items such as
+vendor conversion and project-level authorization require materially larger
+deployment and data-model decisions; each earlier item can ship independently.
+
 ## Implementation status
 
 All ten review areas were implemented on 2026-07-13, in the order listed. The

@@ -45,8 +45,32 @@ def _basename(value: str | None) -> str:
     return Path(value).name if value else ""
 
 
+def _format_number(value: int | float | None) -> str:
+    if value is None:
+        return "0"
+    numeric = float(value)
+    if numeric.is_integer():
+        return f"{int(numeric):,}"
+    return f"{numeric:,.2f}".rstrip("0").rstrip(".")
+
+
+def _format_bytes(value: int | None) -> str:
+    size = float(value or 0)
+    units = ("B", "KiB", "MiB", "GiB", "TiB")
+    unit = units[0]
+    for candidate in units:
+        unit = candidate
+        if size < 1024 or candidate == units[-1]:
+            break
+        size /= 1024
+    precision = 0 if unit == "B" else 1
+    return f"{size:.{precision}f} {unit}"
+
+
 templates.env.filters["format_dt"] = _format_dt
 templates.env.filters["short_hash"] = _short_hash
 templates.env.filters["headline"] = _headline_for_file
 templates.env.filters["pretty_json"] = _pretty_json
 templates.env.filters["basename"] = _basename
+templates.env.filters["format_number"] = _format_number
+templates.env.filters["format_bytes"] = _format_bytes

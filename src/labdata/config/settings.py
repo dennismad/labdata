@@ -42,6 +42,17 @@ class Settings(BaseSettings):
         default=False,
         description="Explicitly allow unauthenticated web access (development only)",
     )
+    upload_max_bytes: int = Field(
+        default=10 * 1024 * 1024 * 1024,
+        gt=0,
+        description="Maximum size of one browser-uploaded raw file",
+    )
+    upload_max_files: int = Field(
+        default=100,
+        gt=0,
+        le=1000,
+        description="Maximum number of files in one browser upload batch",
+    )
 
     log_level: str = "INFO"
 

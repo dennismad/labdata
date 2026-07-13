@@ -38,7 +38,7 @@
       {% for item in items %}
         <tr>
           <td>
-            {% if item.file_id %}<a href="/files/{{ item.file_id }}">{{ item.source_path | basename }}</a>
+            {% if item.file_id %}<a href="/files/{{ item.file_id }}">{{ item.file.original_name }}</a>
             {% else %}<code>{{ item.source_path | basename }}</code>{% endif %}
             {% if item.retry_of_id %}<small class="muted">retry of item #{{ item.retry_of_id }}</small>{% endif %}
           </td>
