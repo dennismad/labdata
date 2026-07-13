@@ -28,7 +28,7 @@ jobs:
       LABDATA_CONFIGS_DIR: ./configs
       LABDATA_ALLOW_ANONYMOUS: "true"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -49,6 +49,6 @@ jobs:
   container:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build production image
         run: docker build --tag labdata:ci .
