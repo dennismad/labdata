@@ -25,7 +25,7 @@
       <div class="metric-grid">
         {% for metric in analytics.metrics %}
         <div class="metric-card">
-          <span>{{ metric.label }}</span>
+          <span><a href="/?metric={{ metric.id }}">{{ metric.label }}</a></span>
           <strong>{{ metric.total | format_number }} <small>{{ metric.unit }}</small></strong>
           <dl>
             <dt>Average/file</dt><dd>{{ metric.average | format_number }}</dd>

@@ -8,13 +8,20 @@ from collections.abc import Generator
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from labdata.config.settings import get_settings
 from labdata.db.models import FileMetadata, RawFile
 from labdata.web.deps import templates
+from labdata.web.metadata_corrections import (
+    CorrectionError,
+    UnchangedCorrectionError,
+    apply_metadata_correction,
+    metadata_input_value,
+    metadata_kind,
+)
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -42,6 +49,7 @@ def file_detail(request: Request, session: SessionDep, file_id: int) -> HTMLResp
             joinedload(RawFile.metadata_entries).joinedload(FileMetadata.ontology_term),
             joinedload(RawFile.samples),
             selectinload(RawFile.extractions),
+            selectinload(RawFile.metadata_revisions),
         )
         .filter(RawFile.id == file_id)
         .one_or_none()
@@ -52,8 +60,77 @@ def file_detail(request: Request, session: SessionDep, file_id: int) -> HTMLResp
     extractions = sorted(
         raw.extractions, key=lambda e: (e.extractor, -e.version)
     )
-    context = {"request": request, "file": raw, "extractions": extractions}
+    revisions = sorted(
+        raw.metadata_revisions, key=lambda revision: (revision.created_at, revision.id), reverse=True
+    )
+    context = {
+        "request": request,
+        "file": raw,
+        "extractions": extractions,
+        "metadata_revisions": revisions,
+    }
     return templates.TemplateResponse(request, "file_detail.html", context)
+
+
+@router.get("/metadata/{metadata_id}/edit", response_class=HTMLResponse)
+def edit_metadata_form(
+    request: Request, session: SessionDep, metadata_id: int
+) -> HTMLResponse:
+    entry = session.get(FileMetadata, metadata_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Metadata entry not found")
+    return templates.TemplateResponse(
+        request,
+        "metadata_edit.html",
+        {
+            "request": request,
+            "entry": entry,
+            "value_kind": metadata_kind(entry),
+            "current_value": metadata_input_value(entry),
+        },
+    )
+
+
+@router.post("/metadata/{metadata_id}/edit")
+def edit_metadata(
+    request: Request,
+    session: SessionDep,
+    metadata_id: int,
+    value: Annotated[str, Form(max_length=10_000)],
+    reason: Annotated[str, Form(min_length=3, max_length=1_000)],
+) -> RedirectResponse:
+    entry = session.get(FileMetadata, metadata_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Metadata entry not found")
+    settings = get_settings()
+    actor = "anonymous-web" if settings.allow_anonymous else "authenticated-api-key"
+    request_id = str(getattr(request.state, "request_id", "unknown"))
+    try:
+        apply_metadata_correction(
+            session,
+            entry,
+            raw_value=value,
+            reason=reason,
+            actor=actor,
+            request_id=request_id,
+        )
+    except UnchangedCorrectionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except CorrectionError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    session.commit()
+    log.info(
+        "metadata corrected",
+        extra={
+            "request_id": request_id,
+            "file_id": entry.file_id,
+            "metadata_id": entry.id,
+            "metadata_key": entry.key,
+        },
+    )
+    return RedirectResponse(
+        url=f"/files/{entry.file_id}#metadata-{entry.id}", status_code=303
+    )
 
 
 @router.get("/files/{file_id}/download")

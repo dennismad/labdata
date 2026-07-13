@@ -78,12 +78,16 @@ labdata
 - **`/`** — search. PostgreSQL web-style full-text query on original filenames,
   formats, and text metadata values; facets for
   instrument, format, date range, ontology term, "has extractions".
-  Each row shows the file's primary headline in a Summary column.
+  Each row shows the file's primary headline in a Summary column. Extraction
+  metrics can be filtered with inclusive minimum/maximum bounds; filters use
+  only the latest version of the selected extractor for each file.
 - **`/files/{id}`** — file detail. Path, format, size, hash,
   instrument, parser config, sample list, the full metadata table
   (with ontology pills that expand to show the definition and
   parent), and the Extractions section. JSON and CSV download
-  buttons at the top of the Extractions section.
+  buttons at the top of the Extractions section. Extracted metadata values can
+  be corrected with a mandatory reason; typed old/new values, actor class,
+  request ID, and timestamp remain visible in an append-only audit history.
 - **`/ontology`** — controlled-vocabulary browser. Filter by ontology
   (`?ontology=PSI-MS`), focus a specific term (`?focus=MS:1000031`),
   navigate the parent / child hierarchy. Linked from every term pill

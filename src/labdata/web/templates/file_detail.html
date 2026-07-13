@@ -38,11 +38,11 @@
     <h2>Metadata</h2>
     <table class="metadata-table">
       <thead>
-        <tr><th>Key</th><th>Value</th><th>Ontology term</th></tr>
+        <tr><th>Key</th><th>Value</th><th>Ontology term</th><th></th></tr>
       </thead>
       <tbody>
         {% for m in file.metadata_entries | sort(attribute='key') %}
-          <tr>
+          <tr id="metadata-{{ m.id }}">
             <td><code>{{ m.key }}</code></td>
             <td>
               {% if m.value_text is not none %}{{ m.value_text }}
@@ -77,11 +77,32 @@
                 </details>
               {% else %}&mdash;{% endif %}
             </td>
+            <td><a class="metadata-correct" href="/metadata/{{ m.id }}/edit">Correct</a></td>
           </tr>
         {% endfor %}
       </tbody>
     </table>
   </section>
+
+  {% if metadata_revisions %}
+  <section class="metadata-history">
+    <h2>Metadata correction history <span class="badge">{{ metadata_revisions | length }}</span></h2>
+    <ol>
+      {% for revision in metadata_revisions %}
+      <li>
+        <div>
+          <strong><code>{{ revision.key }}</code></strong>
+          <span>{{ revision.old_value.value }}</span>
+          <span aria-hidden="true">&rarr;</span>
+          <span>{{ revision.new_value.value }}</span>
+        </div>
+        <p>{{ revision.reason }}</p>
+        <small class="muted">{{ revision.created_at | format_dt('%Y-%m-%d %H:%M:%S %Z') }} by {{ revision.actor }} &middot; request <code>{{ revision.request_id | short_hash(12) }}</code></small>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% endif %}
 
   <section>
     <h2>Extractions

@@ -123,6 +123,9 @@ class RawFile(Base):
         "Extraction", back_populates="file", cascade="all, delete-orphan"
     )
     ingestion_items: Mapped[list[IngestionItem]] = relationship(back_populates="file")
+    metadata_revisions: Mapped[list[MetadataRevision]] = relationship(
+        back_populates="file", cascade="all, delete-orphan"
+    )
 
 
 class FileMetadata(Base):
@@ -157,6 +160,38 @@ class FileMetadata(Base):
 
     file: Mapped[RawFile] = relationship(back_populates="metadata_entries")
     ontology_term: Mapped[OntologyTerm | None] = relationship(back_populates="metadata_values")
+    revisions: Mapped[list[MetadataRevision]] = relationship(back_populates="metadata_entry")
+
+
+class MetadataRevision(Base):
+    """Append-only record of one user-requested metadata correction."""
+
+    __tablename__ = "metadata_revisions"
+    __table_args__ = (
+        Index("ix_metadata_revisions_file_id", "file_id"),
+        Index("ix_metadata_revisions_metadata_id", "metadata_id"),
+        Index("ix_metadata_revisions_created_at", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    file_id: Mapped[int] = mapped_column(
+        ForeignKey("raw_files.id", ondelete="CASCADE"), nullable=False
+    )
+    metadata_id: Mapped[int | None] = mapped_column(
+        ForeignKey("file_metadata.id", ondelete="SET NULL"), nullable=True
+    )
+    key: Mapped[str] = mapped_column(String(200), nullable=False)
+    old_value: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
+    new_value: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    actor: Mapped[str] = mapped_column(String(200), nullable=False)
+    request_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    file: Mapped[RawFile] = relationship(back_populates="metadata_revisions")
+    metadata_entry: Mapped[FileMetadata | None] = relationship(back_populates="revisions")
 
 
 class Sample(Base):

@@ -29,6 +29,7 @@ class BreakdownRow:
 
 @dataclass(frozen=True)
 class MetricDefinition:
+    id: str
     extractor: str
     key: str
     label: str
@@ -37,6 +38,7 @@ class MetricDefinition:
 
 @dataclass(frozen=True)
 class MetricSummary:
+    id: str
     label: str
     unit: str
     file_count: int
@@ -55,16 +57,17 @@ class AnalyticsSnapshot:
 
 
 METRICS = (
-    MetricDefinition("spectrum_stats", "spectrum_count", "Spectra", "spectra"),
-    MetricDefinition("mgf_summary", "total_peak_count", "MGF peaks", "peaks"),
-    MetricDefinition("peptide_id_summary", "protein_count", "Proteins", "proteins"),
-    MetricDefinition("peptide_id_summary", "peptide_count", "Peptides", "peptides"),
-    MetricDefinition("mztab_summary", "protein_rows", "mzTab protein rows", "rows"),
-    MetricDefinition("jcamp_summary", "data_points", "JCAMP data points", "points"),
-    MetricDefinition("netcdf_summary", "scan_count", "Chromatography scans", "scans"),
-    MetricDefinition("fcs_summary", "event_count", "Flow events", "events"),
-    MetricDefinition("pixel_extent", "pixel_count", "Imaging pixels", "pixels"),
+    MetricDefinition("spectra", "spectrum_stats", "spectrum_count", "Spectra", "spectra"),
+    MetricDefinition("mgf_peaks", "mgf_summary", "total_peak_count", "MGF peaks", "peaks"),
+    MetricDefinition("proteins", "peptide_id_summary", "protein_count", "Proteins", "proteins"),
+    MetricDefinition("peptides", "peptide_id_summary", "peptide_count", "Peptides", "peptides"),
+    MetricDefinition("mztab_protein_rows", "mztab_summary", "protein_rows", "mzTab protein rows", "rows"),
+    MetricDefinition("jcamp_points", "jcamp_summary", "data_points", "JCAMP data points", "points"),
+    MetricDefinition("chromatography_scans", "netcdf_summary", "scan_count", "Chromatography scans", "scans"),
+    MetricDefinition("flow_events", "fcs_summary", "event_count", "Flow events", "events"),
+    MetricDefinition("imaging_pixels", "pixel_extent", "pixel_count", "Imaging pixels", "pixels"),
 )
+METRICS_BY_ID = {metric.id: metric for metric in METRICS}
 
 
 def analytics_snapshot(session: Session) -> AnalyticsSnapshot:
@@ -188,6 +191,7 @@ def _metric_summaries(session: Session) -> list[MetricSummary]:
             continue
         summaries.append(
             MetricSummary(
+                id=definition.id,
                 label=definition.label,
                 unit=definition.unit,
                 file_count=file_count,

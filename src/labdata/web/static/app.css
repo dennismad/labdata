@@ -74,6 +74,7 @@ code {
 .facets form label { display: block; margin-bottom: 0.75rem; font-size: 0.9rem; }
 .facets form input[type="search"],
 .facets form input[type="date"],
+.facets form input[type="number"],
 .facets form select {
   width: 100%;
   padding: 0.4rem 0.5rem;
@@ -189,6 +190,46 @@ details.term-details[open] .term-popover .muted { color: var(--muted); }
 .info dt { color: var(--muted); }
 .info dd { margin: 0; word-break: break-all; }
 
+.metadata-correct { font-size: 0.82rem; }
+.metadata-history ol { list-style: none; padding: 0; }
+.metadata-history li {
+  margin: 0.5rem 0;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--accent);
+  background: var(--surface);
+}
+.metadata-history li > div { display: flex; gap: 0.55rem; align-items: baseline; flex-wrap: wrap; }
+.metadata-history li p { margin: 0.35rem 0; }
+.metadata-edit { max-width: 760px; }
+.correction-panel {
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.correction-panel dl { display: grid; grid-template-columns: 100px 1fr; gap: 0.35rem 1rem; }
+.correction-panel dt { color: var(--muted); }
+.correction-panel dd { margin: 0; }
+.correction-panel form label { display: block; margin: 0.85rem 0; font-weight: 600; }
+.correction-panel input, .correction-panel textarea {
+  display: block;
+  width: 100%;
+  margin-top: 0.3rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+}
+.correction-panel .field-help { margin: -0.45rem 0 0.85rem; color: var(--muted); }
+.correction-panel .button {
+  border: 0;
+  border-radius: 4px;
+  padding: 0.5rem 0.85rem;
+  color: #fff;
+  background: var(--accent);
+  cursor: pointer;
+}
+
 .samples { list-style: none; padding: 0; }
 .samples li { padding: 0.25rem 0; }
 
@@ -246,6 +287,10 @@ details.term-details[open] .term-popover .muted { color: var(--muted); }
   color: var(--muted);
   margin: 0.25rem 0 0 0;
 }
+.facets .extraction-range { margin-top: 0.75rem; }
+.facets .extraction-range .range-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.facets .extraction-range .range-inputs label { margin: 0; color: var(--muted); font-size: 0.78rem; }
+.facets .extraction-range .facet-count { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.78rem; }
 .file-detail h2 .badge {
   display: inline-block;
   background: var(--accent-soft);

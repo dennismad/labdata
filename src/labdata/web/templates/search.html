@@ -62,6 +62,25 @@
         {% endif %}
       </fieldset>
 
+      <fieldset class="extraction-range">
+        <legend>Extraction value</legend>
+        <select name="metric">
+          <option value="">Any metric</option>
+          {% for metric in extraction_metrics %}
+            <option value="{{ metric.id }}" {% if filters.metric == metric.id %}selected{% endif %}>{{ metric.label }} ({{ metric.unit }})</option>
+          {% endfor %}
+        </select>
+        <div class="range-inputs">
+          <label>Minimum
+            <input type="number" name="metric_min" step="any" value="{{ filters.metric_min if filters.metric_min is not none else '' }}">
+          </label>
+          <label>Maximum
+            <input type="number" name="metric_max" step="any" value="{{ filters.metric_max if filters.metric_max is not none else '' }}">
+          </label>
+        </div>
+        <p class="facet-count">Uses the latest extractor version for each file.</p>
+      </fieldset>
+
       <noscript>
         <button type="submit">Apply</button>
       </noscript>

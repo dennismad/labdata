@@ -20,14 +20,14 @@ below are ordered by expected risk and value.
 - [x] Consolidate query logic and add observability/readiness checks.
 - [x] Enforce static typing and explicit test tiers.
 
-### Functionality roadmap (4/12 complete)
+### Functionality roadmap (6/12 complete)
 
 - [x] Persistent ingestion history, per-file outcomes, and retry.
 - [x] Secure browser upload into managed storage.
 - [x] Multi-file browser batches with one consolidated ingestion run.
 - [x] Cross-file analytics dashboard for extraction summaries.
-- [ ] Extraction-value range filters in search.
-- [ ] Metadata correction with an immutable audit trail.
+- [x] Extraction-value range filters in search.
+- [x] Metadata correction with an immutable audit trail.
 - [ ] Saved searches and reusable filter links.
 - [ ] Bulk selection, manifest export, and archive download.
 - [ ] Watched-folder automatic ingestion.

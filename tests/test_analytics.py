@@ -58,6 +58,7 @@ def test_analytics_aggregates_files_formats_and_metrics(
     }
     metrics = {metric.label: metric for metric in snapshot.metrics}
     assert metrics["Spectra"].total == 1
+    assert metrics["Spectra"].id == "spectra"
     assert metrics["Spectra"].file_count == 1
     assert metrics["MGF peaks"].total > 0
 
@@ -95,6 +96,7 @@ def test_populated_analytics_page_and_navigation(
         assert response.status_code == 200
         assert "Cross-file analytics" in response.text
         assert "Spectra" in response.text
+        assert 'href="/?metric=spectra"' in response.text
         assert "mzML" in response.text
 
         search = client.get("/")

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Correct {{ entry.key }} &middot; LabData{% endblock %}
+{% block content %}
+<article class="metadata-edit">
+  <header class="page-header">
+    <div>
+      <a class="button-link" href="/files/{{ entry.file_id }}#metadata-{{ entry.id }}">&laquo; Back to file</a>
+      <h1>Correct metadata</h1>
+      <p class="muted">Every correction is recorded permanently in the file's audit history.</p>
+    </div>
+  </header>
+
+  <section class="correction-panel">
+    <dl>
+      <dt>File</dt><dd><a href="/files/{{ entry.file_id }}">#{{ entry.file_id }}</a></dd>
+      <dt>Key</dt><dd><code>{{ entry.key }}</code></dd>
+      <dt>Value type</dt><dd>{{ value_kind }}</dd>
+    </dl>
+    <form method="post" action="/metadata/{{ entry.id }}/edit">
+      <label>Corrected value
+        {% if value_kind in ['integer', 'numeric'] %}
+          <input type="number" name="value" step="{{ '1' if value_kind == 'integer' else 'any' }}" value="{{ current_value }}" required>
+        {% else %}
+          <input type="text" name="value" value="{{ current_value }}" required>
+        {% endif %}
+      </label>
+      {% if value_kind == 'datetime' %}<p class="field-help">Use ISO 8601 with an explicit timezone, for example <code>2026-07-13T14:30:00+02:00</code>.</p>{% endif %}
+      <label>Reason for correction
+        <textarea name="reason" minlength="3" maxlength="1000" rows="4" required></textarea>
+      </label>
+      <button class="button" type="submit">Record correction</button>
+    </form>
+  </section>
+</article>
+{% endblock %}

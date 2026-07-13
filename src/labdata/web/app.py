@@ -63,6 +63,7 @@ def create_app() -> FastAPI:
             if _REQUEST_ID.fullmatch(supplied_request_id)
             else uuid.uuid4().hex
         )
+        request.state.request_id = request_id
         started = time.perf_counter()
         try:
             response = await call_next(request)

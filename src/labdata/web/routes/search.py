@@ -3,14 +3,15 @@ from __future__ import annotations
 
 from collections.abc import Generator
 from datetime import datetime
+from math import isfinite
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
-from sqlalchemy import distinct, exists, func, or_
+from sqlalchemy import Float, and_, case, cast, distinct, exists, func, or_, select
 from sqlalchemy.orm import Query as SAQuery
-from sqlalchemy.orm import Session, joinedload, selectinload
+from sqlalchemy.orm import Session, aliased, joinedload, selectinload
 
 from labdata.db.models import (
     Extraction,
@@ -19,6 +20,7 @@ from labdata.db.models import (
     OntologyTerm,
     RawFile,
 )
+from labdata.web.analytics import METRICS, METRICS_BY_ID
 from labdata.web.deps import templates
 
 router = APIRouter()
@@ -46,6 +48,9 @@ class SearchParams(BaseModel):
     acquired_from: datetime | None = None
     acquired_to: datetime | None = None
     has_extractions: bool = False
+    metric: str | None = None
+    metric_min: float | None = None
+    metric_max: float | None = None
     page: int = 1
     page_size: int = 25
 
@@ -58,9 +63,20 @@ def _search_params(
     acquired_from: datetime | None = None,
     acquired_to: datetime | None = None,
     has_extractions: bool = Query(False, description="Only files with at least one extraction"),
+    metric: str | None = Query(None, description="Allowlisted extraction metric identifier"),
+    metric_min: float | None = Query(None, description="Inclusive extraction metric minimum"),
+    metric_max: float | None = Query(None, description="Inclusive extraction metric maximum"),
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=200),
 ) -> SearchParams:
+    if metric is not None and metric not in METRICS_BY_ID:
+        raise HTTPException(status_code=422, detail="Unknown extraction metric")
+    if metric is None and (metric_min is not None or metric_max is not None):
+        raise HTTPException(status_code=422, detail="A metric is required for range bounds")
+    if metric_min is not None and metric_max is not None and metric_min > metric_max:
+        raise HTTPException(status_code=422, detail="Metric minimum cannot exceed maximum")
+    if any(value is not None and not isfinite(value) for value in (metric_min, metric_max)):
+        raise HTTPException(status_code=422, detail="Metric bounds must be finite numbers")
     return SearchParams(
         q=q,
         instrument_id=instrument_id,
@@ -69,6 +85,9 @@ def _search_params(
         acquired_from=acquired_from,
         acquired_to=acquired_to,
         has_extractions=has_extractions,
+        metric=metric,
+        metric_min=metric_min,
+        metric_max=metric_max,
         page=page,
         page_size=page_size,
     )
@@ -136,8 +155,12 @@ def search(
             "acquired_from": params.acquired_from,
             "acquired_to": params.acquired_to,
             "has_extractions": params.has_extractions,
+            "metric": params.metric,
+            "metric_min": params.metric_min,
+            "metric_max": params.metric_max,
         },
         "facets": facets,
+        "extraction_metrics": METRICS,
     }
     return templates.TemplateResponse(request, "search.html", context)
 
@@ -178,6 +201,9 @@ def _search_results(session: Session, params: SearchParams) -> tuple[list[RawFil
         acquired_from=params.acquired_from,
         acquired_to=params.acquired_to,
         has_extractions=params.has_extractions,
+        metric=params.metric,
+        metric_min=params.metric_min,
+        metric_max=params.metric_max,
     )
     total = base_q.with_entities(func.count(distinct(RawFile.id))).scalar() or 0
     files = (
@@ -200,6 +226,9 @@ def _apply_filters(
     acquired_from: datetime | None,
     acquired_to: datetime | None,
     has_extractions: bool = False,
+    metric: str | None = None,
+    metric_min: float | None = None,
+    metric_max: float | None = None,
 ) -> SAQuery[RawFile]:
     if instrument_id:
         query = query.filter(RawFile.instrument_id == instrument_id)
@@ -220,6 +249,34 @@ def _apply_filters(
     if has_extractions:
         # EXISTS subquery: at least one Extraction row for this file.
         query = query.filter(exists().where(Extraction.file_id == RawFile.id))
+    if metric:
+        definition = METRICS_BY_ID[metric]
+        latest_extraction = aliased(Extraction)
+        latest_version = (
+            select(func.max(latest_extraction.version))
+            .where(
+                latest_extraction.file_id == RawFile.id,
+                latest_extraction.extractor == definition.extractor,
+            )
+            .correlate(RawFile)
+            .scalar_subquery()
+        )
+        json_value = Extraction.data[definition.key]
+        numeric_value = case(
+            (func.jsonb_typeof(json_value) == "number", cast(json_value.astext, Float)),
+            else_=None,
+        )
+        metric_conditions = [
+            Extraction.file_id == RawFile.id,
+            Extraction.extractor == definition.extractor,
+            Extraction.version == latest_version,
+            func.jsonb_typeof(json_value) == "number",
+        ]
+        if metric_min is not None:
+            metric_conditions.append(numeric_value >= metric_min)
+        if metric_max is not None:
+            metric_conditions.append(numeric_value <= metric_max)
+        query = query.filter(exists().where(and_(*metric_conditions)))
     if q:
         ts_query = func.websearch_to_tsquery("simple", q)
         query = query.filter(
