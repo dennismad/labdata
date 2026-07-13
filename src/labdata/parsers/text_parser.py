@@ -22,6 +22,7 @@ class TextParser(Parser):
     """
 
     def extract(self, path: Path, config: ParserConfigSpec) -> list[ExtractedValue]:
+        self._enforce_size(path, config)
         try:
             content = path.read_text(encoding=config.text_encoding, errors="replace")
         except OSError as e:
@@ -37,8 +38,11 @@ class TextParser(Parser):
     def _extract_field(
         self, content: str, field: FieldExtraction, config: ParserConfigSpec
     ) -> list[ExtractedValue]:
+        regex = field.regex
+        if regex is None:
+            return []
         try:
-            pattern = re.compile(field.regex, re.MULTILINE)
+            pattern = re.compile(regex, re.MULTILINE)
         except re.error as e:
             raise ParserError(
                 f"Field {field.key!r} has invalid regex: {e}"

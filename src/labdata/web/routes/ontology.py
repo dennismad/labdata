@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Generator
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -15,7 +16,7 @@ from labdata.web.deps import templates
 router = APIRouter()
 
 
-def _get_session(request: Request) -> Session:
+def _get_session(request: Request) -> Generator[Session, None, None]:
     session_factory = request.app.state.session_factory
     s = session_factory()
     try:

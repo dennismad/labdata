@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: labdata
+          POSTGRES_PASSWORD: labdata
+          POSTGRES_DB: labdata_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U labdata -d labdata_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      LABDATA_DATABASE_URL: postgresql+psycopg://labdata:labdata@localhost:5432/labdata_test
+      LABDATA_TEST_DATABASE_URL: postgresql+psycopg://labdata:labdata@localhost:5432/labdata_test
+      LABDATA_STORAGE_ROOT: /tmp/labdata-test-storage
+      LABDATA_CONFIGS_DIR: ./configs
+      LABDATA_ALLOW_ANONYMOUS: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install
+        run: python -m pip install -c constraints.txt -e ".[dev]"
+      - name: Lint
+        run: ruff check .
+      - name: Type check
+        run: mypy
+      - name: Migrate empty database
+        run: alembic upgrade head
+      - name: Check model and migration parity
+        run: alembic check
+      - name: Test
+        run: pytest -q
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production image
+        run: docker build --tag labdata:ci .

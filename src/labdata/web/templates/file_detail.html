@@ -10,7 +10,7 @@
 
   <section class="info">
     <dl>
-      <dt>Path</dt><dd><code>{{ file.path }}</code></dd>
+      <dt>File name</dt><dd><code>{{ file.original_name }}</code></dd>
       <dt>Format</dt><dd>{{ file.file_format }}</dd>
       <dt>Size</dt><dd>{{ (file.size_bytes / 1024) | round(1) }} KiB</dd>
       <dt>Content hash</dt><dd><code>{{ file.content_hash }}</code></dd>

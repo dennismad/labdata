@@ -169,7 +169,6 @@ def ingest_run(
 def extract_run(
     file_id: int | None = typer.Argument(None, help="Specific file id to re-extract. Omit with --all."),
     all_files: bool = typer.Option(False, "--all", help="Run extractors on every ingested file."),
-    bump: bool = typer.Option(False, "--bump", help="Increment the extractor version (don't overwrite in place)."),
     extractor: str | None = typer.Option(None, "--extractor", "-e", help="Run only this named extractor."),
     file_format: str | None = typer.Option(None, "--format", "-f", help="Limit --all to one file format."),
 ) -> None:
@@ -226,16 +225,17 @@ def extract_run(
             for ex in get_extractors(raw.file_format):
                 if extractor and ex.name != extractor:
                     continue
-                results = run_extractors(session, raw, path, [ex], bump=bump)
+                results = run_extractors(session, raw, path, [ex])
                 for r in results:
                     table.add_row(
                         str(raw.id),
                         raw.file_format,
                         r.extractor,
-                        r.headline or "",
+                        r.headline or r.error or "",
                         str(r.version),
                     )
-                    total += 1
+                    if r.status == "written":
+                        total += 1
         console.print(table)
         console.print(f"[bold]Wrote {total} extraction row(s).[/bold]")
 

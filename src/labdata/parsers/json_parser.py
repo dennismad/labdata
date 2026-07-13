@@ -22,6 +22,7 @@ class JsonParser(Parser):
     def extract(self, path: Path, config: ParserConfigSpec) -> list[ExtractedValue]:
         import json
 
+        self._enforce_size(path, config)
         try:
             with path.open("r", encoding=config.text_encoding) as f:
                 data = json.load(f)

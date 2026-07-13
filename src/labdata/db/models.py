@@ -5,6 +5,7 @@ from datetime import datetime
 
 from sqlalchemy import (
     BigInteger,
+    Computed,
     DateTime,
     ForeignKey,
     Index,
@@ -14,7 +15,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from labdata.db.base import Base
@@ -78,9 +79,24 @@ class OntologyTerm(Base):
 
 class RawFile(Base):
     __tablename__ = "raw_files"
+    __table_args__ = (
+        Index("ix_raw_files_instrument_id", "instrument_id"),
+        Index("ix_raw_files_acquired_at", "acquired_at"),
+        Index("ix_raw_files_search_vector", "search_vector", postgresql_using="gin"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     path: Mapped[str] = mapped_column(String(1000), nullable=False)
+    original_name: Mapped[str] = mapped_column(String(500), nullable=False)
+    search_vector: Mapped[str] = mapped_column(
+        TSVECTOR,
+        Computed(
+            "to_tsvector('simple', coalesce(original_name, '') || ' ' || "
+            "coalesce(file_format, ''))",
+            persisted=True,
+        ),
+        nullable=False,
+    )
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
     size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
     file_format: Mapped[str] = mapped_column(String(50), nullable=False)
@@ -103,6 +119,9 @@ class RawFile(Base):
     samples: Mapped[list[Sample]] = relationship(
         back_populates="file", cascade="all, delete-orphan"
     )
+    extractions: Mapped[list[Extraction]] = relationship(
+        "Extraction", back_populates="file", cascade="all, delete-orphan"
+    )
 
 
 class FileMetadata(Base):
@@ -111,6 +130,11 @@ class FileMetadata(Base):
         Index("ix_file_metadata_key_value", "key", "value_text"),
         Index("ix_file_metadata_file_id", "file_id"),
         Index("ix_file_metadata_ontology_term_id", "ontology_term_id"),
+        Index(
+            "ix_file_metadata_search_vector",
+            "search_vector",
+            postgresql_using="gin",
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -121,6 +145,11 @@ class FileMetadata(Base):
     value_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     value_numeric: Mapped[float | None] = mapped_column(nullable=True)
     value_datetime: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    search_vector: Mapped[str] = mapped_column(
+        TSVECTOR,
+        Computed("to_tsvector('simple', coalesce(value_text, ''))", persisted=True),
+        nullable=False,
+    )
     ontology_term_id: Mapped[int | None] = mapped_column(
         ForeignKey("ontology_terms.id", ondelete="SET NULL"), nullable=True
     )
@@ -155,6 +184,7 @@ class Extraction(Base):
         UniqueConstraint("file_id", "extractor", "version", name="uq_extractions_file_ext_ver"),
         Index("ix_extractions_file_id", "file_id"),
         Index("ix_extractions_extractor", "extractor"),
+        Index("ix_extractions_data_gin", "data", postgresql_using="gin"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -170,9 +200,3 @@ class Extraction(Base):
     )
 
     file: Mapped[RawFile] = relationship(back_populates="extractions")
-
-
-# Add the back-reference on RawFile now that Extraction exists.
-RawFile.extractions = relationship(  # type: ignore[attr-defined]
-    "Extraction", back_populates="file", cascade="all, delete-orphan"
-)

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import csv
 import io
+import logging
+from collections.abc import Generator
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -10,13 +12,15 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from labdata.config.settings import get_settings
 from labdata.db.models import FileMetadata, RawFile
 from labdata.web.deps import templates
 
 router = APIRouter()
+log = logging.getLogger(__name__)
 
 
-def _get_session(request: Request) -> Session:
+def _get_session(request: Request) -> Generator[Session, None, None]:
     session_factory = request.app.state.session_factory
     s = session_factory()
     try:
@@ -57,10 +61,15 @@ def file_download(session: SessionDep, file_id: int) -> FileResponse:
     raw = session.get(RawFile, file_id)
     if raw is None:
         raise HTTPException(status_code=404, detail="File not found")
-    path = Path(raw.path)
-    if not path.exists():
-        raise HTTPException(status_code=410, detail=f"File no longer on disk: {path}")
-    download_name = path.name
+    storage_root = get_settings().storage_root.resolve()
+    path = Path(raw.path).resolve()
+    if not path.is_relative_to(storage_root):
+        log.warning("blocked download outside managed root for file_id=%s", raw.id)
+        raise HTTPException(status_code=403, detail="File is outside managed storage")
+    if not path.is_file():
+        raise HTTPException(status_code=410, detail="Managed file is unavailable")
+    download_name = raw.original_name
+    log.info("raw file downloaded file_id=%s", raw.id)
     return FileResponse(
         path=path,
         filename=download_name,
@@ -77,7 +86,7 @@ def file_extractions_json(session: SessionDep, file_id: int) -> JSONResponse:
 
         {
           "file_id": <int>,
-          "file_path": "...",
+          "file_name": "...",
           "file_format": "...",
           "extractions": [
             {"extractor": ..., "version": ..., "headline": ...,
@@ -93,7 +102,7 @@ def file_extractions_json(session: SessionDep, file_id: int) -> JSONResponse:
     )
     payload = {
         "file_id": raw.id,
-        "file_path": raw.path,
+        "file_name": raw.original_name,
         "file_format": raw.file_format,
         "extractions": [
             {

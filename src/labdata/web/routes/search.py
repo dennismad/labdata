@@ -1,12 +1,15 @@
 """Search routes."""
 from __future__ import annotations
 
+from collections.abc import Generator
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse
-from sqlalchemy import distinct, exists, func
+from pydantic import BaseModel
+from sqlalchemy import distinct, exists, func, or_
+from sqlalchemy.orm import Query as SAQuery
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from labdata.db.models import (
@@ -21,7 +24,7 @@ from labdata.web.deps import templates
 router = APIRouter()
 
 
-def _get_session(request: Request) -> Session:
+def _get_session(request: Request) -> Generator[Session, None, None]:
     session_factory = request.app.state.session_factory
     s = session_factory()
     try:
@@ -31,6 +34,47 @@ def _get_session(request: Request) -> Session:
 
 
 SessionDep = Annotated[Session, Depends(_get_session)]
+
+
+class SearchParams(BaseModel):
+    """Validated search parameters shared by full and HTMX responses."""
+
+    q: str = ""
+    instrument_id: int | None = None
+    file_format: str | None = None
+    ontology_term_id: int | None = None
+    acquired_from: datetime | None = None
+    acquired_to: datetime | None = None
+    has_extractions: bool = False
+    page: int = 1
+    page_size: int = 25
+
+
+def _search_params(
+    q: str = Query("", max_length=500, description="Full-text query on metadata values"),
+    instrument_id: int | None = None,
+    file_format: str | None = None,
+    ontology_term_id: int | None = None,
+    acquired_from: datetime | None = None,
+    acquired_to: datetime | None = None,
+    has_extractions: bool = Query(False, description="Only files with at least one extraction"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=1, le=200),
+) -> SearchParams:
+    return SearchParams(
+        q=q,
+        instrument_id=instrument_id,
+        file_format=file_format,
+        ontology_term_id=ontology_term_id,
+        acquired_from=acquired_from,
+        acquired_to=acquired_to,
+        has_extractions=has_extractions,
+        page=page,
+        page_size=page_size,
+    )
+
+
+SearchParamsDep = Annotated[SearchParams, Depends(_search_params)]
 
 
 #: Which extractor is the "primary headline" for each file format. Used
@@ -73,55 +117,25 @@ def _headline_for(file: RawFile) -> str:
 def search(
     request: Request,
     session: SessionDep,
-    q: str = Query("", description="Full-text query on metadata values"),
-    instrument_id: int | None = None,
-    file_format: str | None = None,
-    ontology_term_id: int | None = None,
-    acquired_from: datetime | None = None,
-    acquired_to: datetime | None = None,
-    has_extractions: bool = Query(False, description="Only files with at least one extraction"),
-    page: int = Query(1, ge=1),
-    page_size: int = Query(25, ge=1, le=200),
+    params: SearchParamsDep,
 ) -> HTMLResponse:
-    base_q = session.query(RawFile).options(
-        joinedload(RawFile.instrument),
-        joinedload(RawFile.parser_config),
-        selectinload(RawFile.extractions),
-    )
-    base_q = _apply_filters(
-        session,
-        base_q,
-        q=q,
-        instrument_id=instrument_id,
-        file_format=file_format,
-        ontology_term_id=ontology_term_id,
-        acquired_from=acquired_from,
-        acquired_to=acquired_to,
-        has_extractions=has_extractions,
-    )
-    total = base_q.with_entities(func.count(distinct(RawFile.id))).scalar() or 0
-    files = (
-        base_q.order_by(RawFile.acquired_at.desc().nullslast(), RawFile.id.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-        .all()
-    )
+    files, total = _search_results(session, params)
     facets = _facets(session)
     context = {
         "request": request,
         "files": files,
         "total": total,
-        "page": page,
-        "page_size": page_size,
-        "page_count": (total + page_size - 1) // page_size if total else 0,
-        "q": q,
+        "page": params.page,
+        "page_size": params.page_size,
+        "page_count": (total + params.page_size - 1) // params.page_size if total else 0,
+        "q": params.q,
         "filters": {
-            "instrument_id": instrument_id,
-            "file_format": file_format,
-            "ontology_term_id": ontology_term_id,
-            "acquired_from": acquired_from,
-            "acquired_to": acquired_to,
-            "has_extractions": has_extractions,
+            "instrument_id": params.instrument_id,
+            "file_format": params.file_format,
+            "ontology_term_id": params.ontology_term_id,
+            "acquired_from": params.acquired_from,
+            "acquired_to": params.acquired_to,
+            "has_extractions": params.has_extractions,
         },
         "facets": facets,
     }
@@ -132,17 +146,23 @@ def search(
 def search_partial(
     request: Request,
     session: SessionDep,
-    q: str = "",
-    instrument_id: int | None = None,
-    file_format: str | None = None,
-    ontology_term_id: int | None = None,
-    acquired_from: datetime | None = None,
-    acquired_to: datetime | None = None,
-    has_extractions: bool = False,
-    page: int = 1,
-    page_size: int = 25,
+    params: SearchParamsDep,
 ) -> HTMLResponse:
     """Return just the results table (HTMX partial)."""
+    files, total = _search_results(session, params)
+    context = {
+        "request": request,
+        "files": files,
+        "total": total,
+        "page": params.page,
+        "page_size": params.page_size,
+        "page_count": (total + params.page_size - 1) // params.page_size if total else 0,
+    }
+    return templates.TemplateResponse(request, "_results.html", context)
+
+
+def _search_results(session: Session, params: SearchParams) -> tuple[list[RawFile], int]:
+    """Execute the shared filtered and paginated file query."""
     base_q = session.query(RawFile).options(
         joinedload(RawFile.instrument),
         joinedload(RawFile.parser_config),
@@ -151,35 +171,27 @@ def search_partial(
     base_q = _apply_filters(
         session,
         base_q,
-        q=q,
-        instrument_id=instrument_id,
-        file_format=file_format,
-        ontology_term_id=ontology_term_id,
-        acquired_from=acquired_from,
-        acquired_to=acquired_to,
-        has_extractions=has_extractions,
+        q=params.q,
+        instrument_id=params.instrument_id,
+        file_format=params.file_format,
+        ontology_term_id=params.ontology_term_id,
+        acquired_from=params.acquired_from,
+        acquired_to=params.acquired_to,
+        has_extractions=params.has_extractions,
     )
     total = base_q.with_entities(func.count(distinct(RawFile.id))).scalar() or 0
     files = (
         base_q.order_by(RawFile.acquired_at.desc().nullslast(), RawFile.id.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
+        .offset((params.page - 1) * params.page_size)
+        .limit(params.page_size)
         .all()
     )
-    context = {
-        "request": request,
-        "files": files,
-        "total": total,
-        "page": page,
-        "page_size": page_size,
-        "page_count": (total + page_size - 1) // page_size if total else 0,
-    }
-    return templates.TemplateResponse(request, "_results.html", context)
+    return files, total
 
 
 def _apply_filters(
     session: Session,
-    query,
+    query: SAQuery[RawFile],
     *,
     q: str,
     instrument_id: int | None,
@@ -188,7 +200,7 @@ def _apply_filters(
     acquired_from: datetime | None,
     acquired_to: datetime | None,
     has_extractions: bool = False,
-):
+) -> SAQuery[RawFile]:
     if instrument_id:
         query = query.filter(RawFile.instrument_id == instrument_id)
     if file_format:
@@ -209,18 +221,20 @@ def _apply_filters(
         # EXISTS subquery: at least one Extraction row for this file.
         query = query.filter(exists().where(Extraction.file_id == RawFile.id))
     if q:
-        like = f"%{q}%"
+        ts_query = func.websearch_to_tsquery("simple", q)
         query = query.filter(
-            RawFile.id.in_(
-                session.query(FileMetadata.file_id).filter(
-                    FileMetadata.value_text.ilike(like)
+            or_(
+                RawFile.search_vector.op("@@")(ts_query),
+                exists().where(
+                    FileMetadata.file_id == RawFile.id,
+                    FileMetadata.search_vector.op("@@")(ts_query),
                 )
             )
         )
     return query
 
 
-def _facets(session: Session) -> dict:
+def _facets(session: Session) -> dict[str, Any]:
     """Compute facet counts for the sidebar."""
     instruments = (
         session.query(Instrument)

@@ -24,6 +24,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from labdata.db.models import OntologyTerm
@@ -44,23 +45,24 @@ def load_ontology_file(session: Session, path: Path) -> int:
     count = 0
     for term in terms:
         term_id = term["term_id"]
-        existing = (
-            session.query(OntologyTerm)
-            .filter_by(ontology=ontology, term_id=term_id)
-            .one_or_none()
-        )
-        if existing is None:
-            existing = OntologyTerm(
-                ontology=ontology,
-                term_id=term_id,
-                label=term["label"],
-                definition=term.get("definition"),
+        values = {
+            "ontology": ontology,
+            "term_id": term_id,
+            "label": term["label"],
+            "definition": term.get("definition"),
+        }
+        updates: dict[str, Any] = {"label": term["label"]}
+        if "definition" in term:
+            updates["definition"] = term["definition"]
+        statement = (
+            insert(OntologyTerm)
+            .values(**values)
+            .on_conflict_do_update(
+                constraint="uq_ontology_terms_ontology_term",
+                set_=updates,
             )
-            session.add(existing)
-        else:
-            existing.label = term["label"]
-            if "definition" in term:
-                existing.definition = term["definition"]
+        )
+        session.execute(statement)
         count += 1
     session.flush()
 
@@ -122,10 +124,15 @@ def get_or_create_term(
 
     Useful when parser configs reference terms that may not be loaded yet.
     """
-    term = get_term_by_id(session, ontology, term_id)
-    if term is not None:
-        return term
-    term = OntologyTerm(ontology=ontology, term_id=term_id, label=label or term_id)
-    session.add(term)
-    session.flush()
-    return term
+    statement = (
+        insert(OntologyTerm)
+        .values(ontology=ontology, term_id=term_id, label=label or term_id)
+        .on_conflict_do_nothing(constraint="uq_ontology_terms_ontology_term")
+        .returning(OntologyTerm.id)
+    )
+    row_id = session.execute(statement).scalar_one_or_none()
+    if row_id is not None:
+        term = session.get(OntologyTerm, row_id)
+        if term is not None:
+            return term
+    return session.query(OntologyTerm).filter_by(ontology=ontology, term_id=term_id).one()

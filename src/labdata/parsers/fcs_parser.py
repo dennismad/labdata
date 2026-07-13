@@ -33,6 +33,7 @@ class FCSParser(Parser):
     """FCS 3.0/3.1 parser."""
 
     def extract(self, path: Path, config: ParserConfigSpec) -> list[ExtractedValue]:
+        self._enforce_size(path, config)
         try:
             with path.open("rb") as f:
                 header_text = f.read(58)

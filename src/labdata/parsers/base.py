@@ -20,6 +20,14 @@ class Parser(ABC):
     def extract(self, path: Path, config: ParserConfigSpec) -> list[ExtractedValue]:
         """Read ``path`` and return the metadata values declared in ``config``."""
 
+    @staticmethod
+    def _enforce_size(path: Path, config: ParserConfigSpec) -> None:
+        limit = config.detection.max_size_bytes
+        if limit is not None and path.stat().st_size > limit:
+            raise ParserError(
+                f"File {path.name!r} exceeds configured parser limit of {limit} bytes"
+            )
+
 
 class ParserError(Exception):
     """Raised when a file cannot be parsed (corrupt, wrong format, etc.)."""

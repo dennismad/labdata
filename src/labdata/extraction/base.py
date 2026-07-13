@@ -19,11 +19,16 @@ The default ``applies_to`` and the registry wiring take care of the rest.
 from __future__ import annotations
 
 import logging
+import time
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+from sqlalchemy.sql import func
 
 from labdata.db.models import Extraction, RawFile
 
@@ -31,6 +36,18 @@ if TYPE_CHECKING:
     pass
 
 log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class ExtractionOutcome:
+    """Structured result for one extractor invocation."""
+
+    extractor: str
+    version: int
+    status: Literal["written", "failed"]
+    headline: str | None = None
+    error: str | None = None
+    row: Extraction | None = None
 
 
 class Extractor(ABC):
@@ -65,57 +82,108 @@ def run_extractors(
     raw_file: RawFile,
     path: Path,
     extractors: list[Extractor],
-    *,
-    bump: bool = False,
-) -> list[Extraction]:
+) -> list[ExtractionOutcome]:
     """Run a list of extractors against ``path`` and persist results.
 
-    - If ``bump`` is False, an existing row with the same
-      (file_id, extractor, version) is overwritten in place.
-    - If ``bump`` is True, the extractor's ``version`` attribute is
-      incremented on every call and a new row is inserted.
+    - ``Extractor.version`` is the payload schema/code version.
+    - A rerun of the same version updates data and ``computed_at`` in place.
     - Exceptions are logged and swallowed so a broken extractor doesn't
       poison the rest of the pipeline.
     """
-    results: list[Extraction] = []
+    results: list[ExtractionOutcome] = []
     for extractor in extractors:
+        started = time.perf_counter()
+        version = extractor.version
         try:
             data = extractor.extract(path)
-        except Exception:
+        except Exception as exc:
             log.exception(
                 "extractor %s failed for %s", extractor.name, path
             )
+            results.append(
+                ExtractionOutcome(
+                    extractor=extractor.name,
+                    version=version,
+                    status="failed",
+                    error=str(exc),
+                )
+            )
+            log.info(
+                "extractor complete",
+                extra={
+                    "file_name": path.name,
+                    "extractor": extractor.name,
+                    "outcome": "failed",
+                    "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+                },
+            )
             continue
 
-        version = extractor.version + 1 if bump else extractor.version
+        headline: str | None
+        headline_error: str | None
         try:
             headline = extractor.headline(data) or None
-        except Exception:
+        except Exception as exc:
             log.exception("extractor %s.headline() failed", extractor.name)
             headline = None
-
-        existing = (
-            session.query(Extraction)
-            .filter_by(
-                file_id=raw_file.id,
-                extractor=extractor.name,
-                version=version,
-            )
-            .one_or_none()
-        )
-        if existing is not None:
-            existing.data = data
-            existing.headline = headline
-            results.append(existing)
+            headline_error = str(exc)
         else:
-            row = Extraction(
-                file_id=raw_file.id,
+            headline_error = None
+
+        try:
+            with session.begin_nested():
+                statement = (
+                    insert(Extraction)
+                    .values(
+                        file_id=raw_file.id,
+                        extractor=extractor.name,
+                        version=version,
+                        headline=headline,
+                        data=data,
+                    )
+                    .on_conflict_do_update(
+                        constraint="uq_extractions_file_ext_ver",
+                        set_={
+                            "data": data,
+                            "headline": headline,
+                            "computed_at": func.now(),
+                        },
+                    )
+                    .returning(Extraction.id)
+                )
+                row_id = session.execute(statement).scalar_one()
+                row = session.get(Extraction, row_id)
+                if row is None:  # defensive: RETURNING always identifies a row
+                    raise RuntimeError("extraction upsert returned no ORM row")
+        except SQLAlchemyError as exc:
+            log.exception("could not persist extractor %s", extractor.name)
+            results.append(
+                ExtractionOutcome(
+                    extractor=extractor.name,
+                    version=version,
+                    status="failed",
+                    headline=headline,
+                    error=f"database error: {exc}",
+                )
+            )
+            continue
+        results.append(
+            ExtractionOutcome(
                 extractor=extractor.name,
                 version=version,
+                status="written",
                 headline=headline,
-                data=data,
+                error=f"headline error: {headline_error}" if headline_error else None,
+                row=row,
             )
-            session.add(row)
-            results.append(row)
-    session.flush()
+        )
+        log.info(
+            "extractor complete",
+                extra={
+                    "file_name": path.name,
+                    "extractor": extractor.name,
+                "outcome": "written",
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+            },
+        )
     return results

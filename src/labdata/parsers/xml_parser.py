@@ -31,8 +31,10 @@ class XmlParser(Parser):
     """
 
     def extract(self, path: Path, config: ParserConfigSpec) -> list[ExtractedValue]:
+        self._enforce_size(path, config)
         try:
-            tree = etree.parse(str(path))
+            parser = etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=False)
+            tree = etree.parse(str(path), parser)
         except etree.XMLSyntaxError as e:
             raise ParserError(f"Failed to parse {path} as XML: {e}") from e
 

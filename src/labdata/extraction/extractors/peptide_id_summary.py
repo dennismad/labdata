@@ -59,17 +59,17 @@ class PeptideIdSummaryExtractor(Extractor):
         sequences = {p.get("peptide_ref") for p in peptides if p.get("peptide_ref")}
 
         modifications: set[str] = set()
-        for e in root.iter():
-            if _local(e.tag) != "Modification":
+        for element in root.iter():
+            if _local(element.tag) != "Modification":
                 continue
-            name = e.get("name") or e.get("monoisotopicMassDelta")
+            name = element.get("name") or element.get("monoisotopicMassDelta")
             if name:
                 modifications.add(name)
 
         software = None
-        for e in root.iter():
-            if _local(e.tag) == "AnalysisSoftware":
-                software = e.get("name")
+        for element in root.iter():
+            if _local(element.tag) == "AnalysisSoftware":
+                software = element.get("name")
                 break
 
         db_name = None

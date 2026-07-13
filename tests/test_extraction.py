@@ -5,6 +5,7 @@ register a couple of in-process test extractors to exercise the wiring.
 """
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import ClassVar
 
@@ -156,31 +157,41 @@ def test_run_extractors_idempotent_in_place(isolated_mzml: Path, project_root: P
     assert {r.version for r in rows} == {1}
 
 
-def test_run_extractors_bump_creates_new_version(isolated_mzml: Path, project_root: Path):
-    """With bump=True, the version is incremented and a new row is inserted."""
+def test_run_extractors_rerun_refreshes_same_schema_version(
+    isolated_mzml: Path, project_root: Path
+):
     configs = load_configs_from_dir(project_root / "configs" / "parsers")
+    old_time = datetime(2000, 1, 1, tzinfo=UTC)
     with session_scope() as s:
         result = ingest_file(s, isolated_mzml, configs)
         s.flush()
         raw = s.get(RawFile, result.file_id)
         run_extractors(s, raw, isolated_mzml, get_extractors("mzML"))
-        run_extractors(s, raw, isolated_mzml, get_extractors("mzML"), bump=True)
+        s.query(Extraction).filter_by(file_id=result.file_id).update(
+            {Extraction.computed_at: old_time}
+        )
+        run_extractors(s, raw, isolated_mzml, get_extractors("mzML"))
         s.commit()
     with session_scope() as s:
-        versions = sorted(
-            r.version
-            for r in s.query(Extraction).filter_by(file_id=result.file_id).all()
-        )
-    # 2 extractors x 2 versions (1, then bumped to 2) = 4 rows
-    assert versions == [1, 1, 2, 2]
+        rows = s.query(Extraction).filter_by(file_id=result.file_id).all()
+    assert len(rows) == 2
+    assert {row.version for row in rows} == {1}
+    assert all(row.computed_at > old_time for row in rows)
 
 
-def test_run_extractors_swallows_exceptions(isolated_mzml: Path, project_root: Path):
+def test_run_extractors_swallows_exceptions(
+    isolated_mzml: Path, project_root: Path, clean_db
+):
     """A broken extractor must not poison the rest of the pipeline."""
     register(_BrokenExtractor())
     configs = load_configs_from_dir(project_root / "configs" / "parsers")
     with session_scope() as s:
         result = ingest_file(s, isolated_mzml, configs)
+        assert result.status == "ingested_with_errors"
+        assert any(
+            outcome.extractor == "broken" and outcome.status == "failed"
+            for outcome in result.extraction_outcomes
+        )
         s.flush()
         raw = s.get(RawFile, result.file_id)
         # Should not raise; the broken extractor is logged and skipped.

@@ -42,7 +42,7 @@ def register_extractor(cls: type[Extractor]) -> type[Extractor]:
     """Class decorator: instantiate and register."""
     instance = cls()
     if not instance.name:
-        instance.name = cls.__name__
+        instance.name = cls.__name__  # type: ignore[misc]
     register(instance)
     return cls
 

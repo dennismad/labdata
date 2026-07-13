@@ -29,6 +29,7 @@ class NetCDFParser(Parser):
     """Generic netCDF parser."""
 
     def extract(self, path: Path, config: ParserConfigSpec) -> list[ExtractedValue]:
+        self._enforce_size(path, config)
         try:
             import netCDF4
         except ImportError as e:

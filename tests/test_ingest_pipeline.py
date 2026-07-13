@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,7 @@ from labdata.db.models import (
     Sample,
 )
 from labdata.db.session import session_scope
+from labdata.ingest.hash import hash_file
 from labdata.ingest.pipeline import ingest_file, ingest_path
 from labdata.parser_config.loader import load_configs_from_dir
 
@@ -47,6 +49,11 @@ def test_ingest_file_persists_record(isolated_mzml: Path, configs, clean_db):
         raw = s.get(RawFile, result.file_id)
         assert raw is not None
         assert raw.file_format == "mzML"
+        assert raw.original_name == isolated_mzml.name
+        stored_path = Path(raw.path)
+        assert stored_path.is_file()
+        assert stored_path != isolated_mzml
+        assert hash_file(stored_path) == result.content_hash
         assert raw.size_bytes > 0
         assert raw.instrument_id is not None
         assert raw.parser_config_id is not None
@@ -75,6 +82,21 @@ def test_ingest_file_persists_record(isolated_mzml: Path, configs, clean_db):
         assert sample.name == "Sample_42"
 
 
+def test_ingest_keeps_managed_copy_after_source_is_removed(
+    isolated_mzml: Path, configs, clean_db
+):
+    with session_scope() as s:
+        result = ingest_file(s, isolated_mzml, configs)
+
+    isolated_mzml.unlink()
+
+    with session_scope() as s:
+        raw = s.get(RawFile, result.file_id)
+        assert raw is not None
+        assert Path(raw.path).is_file()
+        assert raw.original_name == "tiny.mzML"
+
+
 def test_ingest_file_is_idempotent(isolated_mzml: Path, configs, clean_db):
     with session_scope() as s:
         r1 = ingest_file(s, isolated_mzml, configs)
@@ -85,6 +107,22 @@ def test_ingest_file_is_idempotent(isolated_mzml: Path, configs, clean_db):
         r2 = ingest_file(s, isolated_mzml, configs)
     assert r2.status == "duplicate"
     assert r2.file_id == r1.file_id
+
+
+def test_concurrent_ingest_creates_one_file(
+    isolated_mzml: Path, configs, clean_db
+):
+    def ingest_once():
+        with session_scope() as session:
+            return ingest_file(session, isolated_mzml, configs)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(lambda _: ingest_once(), range(4)))
+
+    assert [result.status for result in results].count("ingested") == 1
+    assert [result.status for result in results].count("duplicate") == 3
+    with session_scope() as session:
+        assert session.query(RawFile).count() == 1
 
 
 def test_ingest_file_no_config(tmp_path: Path, configs, clean_db):

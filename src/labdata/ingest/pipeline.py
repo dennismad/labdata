@@ -2,11 +2,18 @@
 from __future__ import annotations
 
 import logging
+import time
+import uuid
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING, Literal
 
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from labdata.config.settings import get_settings
 from labdata.db.models import (
     FileMetadata,
     Instrument,
@@ -17,6 +24,7 @@ from labdata.db.models import (
 )
 from labdata.ingest.detect import find_matching_config
 from labdata.ingest.hash import hash_file
+from labdata.ingest.storage import StorageError, store_file
 from labdata.ontology.loader import get_or_create_term
 from labdata.parser_config.loader import load_configs_from_dir
 from labdata.parser_config.schema import ExtractedValue, ParserConfigSpec
@@ -24,39 +32,61 @@ from labdata.parsers.registry import get_parser
 
 log = logging.getLogger(__name__)
 
+if TYPE_CHECKING:
+    from labdata.extraction.base import ExtractionOutcome
 
+
+IngestStatus = Literal[
+    "ingested", "ingested_with_errors", "duplicate", "no_config", "error"
+]
+
+
+@dataclass
 class IngestResult:
     """Outcome of ingesting one file. Returned by ``ingest_file``."""
 
-    def __init__(
-        self,
-        path: Path,
-        status: str,
-        *,
-        file_id: int | None = None,
-        content_hash: str | None = None,
-        config_id: str | None = None,
-        values: list[ExtractedValue] | None = None,
-        error: str | None = None,
-        skipped_reason: str | None = None,
-    ) -> None:
-        self.path = path
-        self.status = status  # "ingested" | "duplicate" | "no_config" | "error"
-        self.file_id = file_id
-        self.content_hash = content_hash
-        self.config_id = config_id
-        self.values = values or []
-        self.error = error
-        self.skipped_reason = skipped_reason
-
-    def __repr__(self) -> str:
-        return (
-            f"IngestResult(status={self.status!r}, path={self.path!r}, "
-            f"file_id={self.file_id})"
-        )
+    path: Path
+    status: IngestStatus
+    file_id: int | None = None
+    content_hash: str | None = None
+    config_id: str | None = None
+    values: list[ExtractedValue] = field(default_factory=list)
+    error: str | None = None
+    skipped_reason: str | None = None
+    extraction_outcomes: list[ExtractionOutcome] = field(default_factory=list)
 
 
 def ingest_file(
+    session: Session,
+    path: Path,
+    configs: dict[str, ParserConfigSpec],
+    *,
+    run_extractions: bool = True,
+) -> IngestResult:
+    """Ingest one file and emit a structured completion event."""
+    started = time.perf_counter()
+    ingest_id = uuid.uuid4().hex
+    result = _ingest_file(
+        session, path, configs, run_extractions=run_extractions
+    )
+    try:
+        size_bytes = path.stat().st_size
+    except OSError:
+        size_bytes = None
+    log.info(
+        "ingest complete",
+        extra={
+            "ingest_id": ingest_id,
+            "file_name": path.name,
+            "size_bytes": size_bytes,
+            "outcome": result.status,
+            "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+        },
+    )
+    return result
+
+
+def _ingest_file(
     session: Session,
     path: Path,
     configs: dict[str, ParserConfigSpec],
@@ -108,13 +138,48 @@ def ingest_file(
             error=f"parser error: {e}",
         )
 
-    raw_file = _persist(
-        session,
-        path=path,
-        content_hash=content_hash,
-        config=config,
-        values=values,
-    )
+    try:
+        stored_path = store_file(path, get_settings().storage_root, content_hash)
+    except StorageError as e:
+        log.exception("managed storage failed for %s", path)
+        return IngestResult(
+            path,
+            "error",
+            content_hash=content_hash,
+            config_id=config.id,
+            error=f"storage error: {e}",
+        )
+
+    try:
+        with session.begin_nested():
+            raw_file, created = _persist(
+                session,
+                path=stored_path,
+                original_name=path.name,
+                content_hash=content_hash,
+                config=config,
+                values=values,
+            )
+    except SQLAlchemyError as e:
+        log.exception("persistence failed for %s", path)
+        return IngestResult(
+            path,
+            "error",
+            content_hash=content_hash,
+            config_id=config.id,
+            error=f"database error: {e}",
+        )
+
+    if not created:
+        return IngestResult(
+            path,
+            "duplicate",
+            file_id=raw_file.id,
+            content_hash=content_hash,
+            config_id=config.id,
+        )
+
+    extraction_outcomes: list[ExtractionOutcome] = []
     if run_extractions:
         try:
             from labdata.extraction import get_extractors
@@ -122,16 +187,34 @@ def ingest_file(
 
             applicable = get_extractors(config.format)
             if applicable:
-                run_extractors(session, raw_file, path, applicable)
-        except Exception:
+                extraction_outcomes = run_extractors(
+                    session, raw_file, stored_path, applicable
+                )
+        except Exception as e:
             log.exception("extraction phase failed for %s", path)
+            from labdata.extraction.base import ExtractionOutcome
+
+            extraction_outcomes = [
+                ExtractionOutcome(
+                    extractor="extraction_phase",
+                    version=0,
+                    status="failed",
+                    error=str(e),
+                )
+            ]
+    status: IngestStatus = (
+        "ingested_with_errors"
+        if any(outcome.status == "failed" for outcome in extraction_outcomes)
+        else "ingested"
+    )
     return IngestResult(
         path,
-        "ingested",
+        status,
         file_id=raw_file.id,
         content_hash=content_hash,
         config_id=config.id,
         values=values,
+        extraction_outcomes=extraction_outcomes,
     )
 
 
@@ -139,25 +222,37 @@ def _persist(
     session: Session,
     *,
     path: Path,
+    original_name: str,
     content_hash: str,
     config: ParserConfigSpec,
     values: list[ExtractedValue],
-) -> RawFile:
+) -> tuple[RawFile, bool]:
     parser_config_row = _get_or_create_parser_config_row(session, config)
     instrument_row = _get_or_create_instrument(session, values)
     acquired_at = _find_acquired_at(values)
 
-    raw_file = RawFile(
-        path=str(path),
-        content_hash=content_hash,
-        size_bytes=path.stat().st_size,
-        file_format=config.format,
-        instrument_id=instrument_row.id if instrument_row else None,
-        parser_config_id=parser_config_row.id,
-        acquired_at=acquired_at,
+    statement = (
+        insert(RawFile)
+        .values(
+            path=str(path),
+            original_name=original_name,
+            content_hash=content_hash,
+            size_bytes=path.stat().st_size,
+            file_format=config.format,
+            instrument_id=instrument_row.id if instrument_row else None,
+            parser_config_id=parser_config_row.id,
+            acquired_at=acquired_at,
+        )
+        .on_conflict_do_nothing(index_elements=[RawFile.content_hash])
+        .returning(RawFile.id)
     )
-    session.add(raw_file)
-    session.flush()  # so raw_file.id is populated
+    raw_file_id = session.execute(statement).scalar_one_or_none()
+    if raw_file_id is None:
+        existing = session.query(RawFile).filter_by(content_hash=content_hash).one()
+        return existing, False
+    raw_file = session.get(RawFile, raw_file_id)
+    if raw_file is None:  # defensive: RETURNING always identifies a row
+        raise RuntimeError("raw-file upsert returned no ORM row")
 
     sample_name = _find_first_text(values, "sample_name")
     if sample_name:
@@ -181,7 +276,8 @@ def _persist(
                 ontology_term_id=term_row.id if term_row else None,
             )
         )
-    return raw_file
+    session.flush()
+    return raw_file, True
 
 
 def _text_for(v: ExtractedValue) -> str | None:
@@ -221,24 +317,25 @@ def _ontology_term_for(session: Session, value: ExtractedValue) -> OntologyTerm 
 def _get_or_create_parser_config_row(
     session: Session, config: ParserConfigSpec
 ) -> ParserConfig:
-    existing = (
-        session.query(ParserConfig)
-        .filter_by(name=config.id, version=config.version)
-        .one_or_none()
+    statement = (
+        insert(ParserConfig)
+        .values(
+            name=config.id,
+            format=config.format,
+            format_parser=config.format_parser,
+            detection_json=config.detection.model_dump(),
+            config_json={"fields": [f.model_dump() for f in config.fields]},
+            version=config.version,
+        )
+        .on_conflict_do_nothing(constraint="uq_parser_configs_name_version")
+        .returning(ParserConfig.id)
     )
-    if existing:
-        return existing
-    row = ParserConfig(
-        name=config.id,
-        format=config.format,
-        format_parser=config.format_parser,
-        detection_json=config.detection.model_dump(),
-        config_json={"fields": [f.model_dump() for f in config.fields]},
-        version=config.version,
-    )
-    session.add(row)
-    session.flush()
-    return row
+    row_id = session.execute(statement).scalar_one_or_none()
+    if row_id is not None:
+        row = session.get(ParserConfig, row_id)
+        if row is not None:
+            return row
+    return session.query(ParserConfig).filter_by(name=config.id, version=config.version).one()
 
 
 def _get_or_create_instrument(
@@ -248,17 +345,18 @@ def _get_or_create_instrument(
     model = by_key.get("instrument_model")
     if model is None:
         return None
-    instrument = (
-        session.query(Instrument)
-        .filter_by(vendor="unknown", model=str(model.value))
-        .one_or_none()
+    statement = (
+        insert(Instrument)
+        .values(vendor="unknown", model=str(model.value))
+        .on_conflict_do_nothing(constraint="uq_instruments_vendor_model")
+        .returning(Instrument.id)
     )
-    if instrument is not None:
-        return instrument
-    row = Instrument(vendor="unknown", model=str(model.value))
-    session.add(row)
-    session.flush()
-    return row
+    row_id = session.execute(statement).scalar_one_or_none()
+    if row_id is not None:
+        row = session.get(Instrument, row_id)
+        if row is not None:
+            return row
+    return session.query(Instrument).filter_by(vendor="unknown", model=str(model.value)).one()
 
 
 def _find_acquired_at(values: list[ExtractedValue]) -> datetime | None:

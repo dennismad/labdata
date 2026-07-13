@@ -4,7 +4,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -34,6 +34,14 @@ class Settings(BaseSettings):
 
     web_host: str = "0.0.0.0"
     web_port: int = 8000
+    web_api_key: SecretStr | None = Field(
+        default=None,
+        description="Shared API key required by the web application",
+    )
+    allow_anonymous: bool = Field(
+        default=False,
+        description="Explicitly allow unauthenticated web access (development only)",
+    )
 
     log_level: str = "INFO"
 

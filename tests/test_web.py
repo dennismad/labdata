@@ -44,6 +44,20 @@ def test_search_filters_by_query(client):
     assert "Q Exactive Plus" in response.text
 
 
+def test_search_finds_original_filename(client):
+    test_client, _, _ = client
+    response = test_client.get("/?q=stable")
+    assert response.status_code == 200
+    assert "Q Exactive Plus" in response.text
+
+
+def test_search_accepts_web_query_syntax(client):
+    test_client, _, _ = client
+    response = test_client.get('/?q=%22Q+Exactive%22+-Waters')
+    assert response.status_code == 200
+    assert "Q Exactive Plus" in response.text
+
+
 def test_search_no_match(client):
     test_client, _, _ = client
     response = test_client.get("/?q=NonexistentValue123")
@@ -56,6 +70,23 @@ def test_search_partial_endpoint(client):
     response = test_client.get("/search/partial")
     assert response.status_code == 200
     assert "results-table" in response.text
+
+
+def test_search_partial_validates_pagination(client):
+    test_client, _, _ = client
+    assert test_client.get("/search/partial?page=0").status_code == 422
+    assert test_client.get("/search/partial?page_size=201").status_code == 422
+
+
+def test_health_and_readiness_are_available(client):
+    test_client, _, _ = client
+    health = test_client.get("/healthz")
+    assert health.status_code == 200
+    assert health.json()["status"] == "ok"
+    assert health.headers["x-request-id"]
+    ready = test_client.get("/readyz")
+    assert ready.status_code == 200
+    assert ready.json() == {"status": "ready"}
 
 
 def test_file_detail_page(client):

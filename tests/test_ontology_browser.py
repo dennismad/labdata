@@ -12,6 +12,8 @@ from labdata.ingest.pipeline import ingest_file
 from labdata.parser_config.loader import load_configs_from_dir
 from labdata.web.app import create_app
 
+pytestmark = pytest.mark.usefixtures("loaded_ontologies")
+
 
 @pytest.fixture
 def ingested(clean_db, tiny_mzml_path: Path, tmp_path: Path, project_root: Path):

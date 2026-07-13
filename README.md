@@ -7,20 +7,22 @@ both in a faceted web search.
 
 ## What's in the box
 
-- **Configurable ingestion.** Add a new instrument or format by
+- **Managed, configurable ingestion.** Raw files are verified into
+  content-addressed storage under `LABDATA_STORAGE_ROOT`. Add a new instrument or format by
   dropping a JSON file in `configs/parsers/`. No Python changes.
 - **11 file formats** supported out of the box: mzML, mzXML, mzData,
   imzML, MGF, mzIdentML, mzTab, JCAMP-DX, netCDF (AIA/ANDI), FCS
   3.0/3.1, mzMLb JSON sidecar. Nine extractors compute JSONB
   summaries on top.
-- **Web UI** with faceted search, full-text query, a Summary column
+- **Web UI** with GIN-indexed PostgreSQL full-text search, a Summary column
   showing each file's headline, an ontology browser, and JSON / CSV
   export of computed extractions.
 - **CLI** for migrations, ontology load, ingestion, and re-running
   extractors.
 - **PostgreSQL** storage with proper FKs, a GIN index on the JSONB
   extraction data, and an Alembic migration history.
-- **114 tests** + `ruff check` clean + Docker compose for the full
+- **Automated unit, PostgreSQL integration, web, and end-to-end tests** plus
+  Ruff and Docker Compose for the full
   stack.
 
 ## Quickstart (Docker)
@@ -64,7 +66,6 @@ labdata
 └── extract
     ├── run [file_id]             Re-run extractors on one file or all
     │   ├── --all                 Every ingested file
-    │   ├── --bump                Force a new version
     │   ├── --extractor NAME      Only this named extractor
     │   └── --format FMT          Limit --all to one file format
     └── list                      List registered extractors
@@ -72,7 +73,8 @@ labdata
 
 ## Web UI
 
-- **`/`** — search. Full-text query on metadata values; facets for
+- **`/`** — search. PostgreSQL web-style full-text query on original filenames,
+  formats, and text metadata values; facets for
   instrument, format, date range, ontology term, "has extractions".
   Each row shows the file's primary headline in a Summary column.
 - **`/files/{id}`** — file detail. Path, format, size, hash,
@@ -84,6 +86,8 @@ labdata
   (`?ontology=PSI-MS`), focus a specific term (`?focus=MS:1000031`),
   navigate the parent / child hierarchy. Linked from every term pill
   in the UI.
+- **`/healthz` / `/readyz`** — unauthenticated liveness and database/config
+  readiness probes. Normal responses include `X-Request-ID`.
 
 ### Export endpoints
 
@@ -93,7 +97,7 @@ labdata
   ```json
   {
     "file_id": 1,
-    "file_path": "/data/run1.mzML",
+    "file_name": "run1.mzML",
     "file_format": "mzML",
     "extractions": [
       {"extractor": "spectrum_stats", "version": 1, "headline": "1,234 spectra · base peak 4.2e7",
@@ -206,6 +210,10 @@ class MyExtractor(Extractor):
         return f"42 somethings"
 ```
 
+The extractor's `version` identifies its payload schema/code version. Rerunning
+the same version updates its row and computation timestamp in place; bump the
+class attribute only when the payload contract changes.
+
 The extractor ships in `src/labdata/extraction/extractors/`. It gets
 auto-registered on package import. `labdata extract list` will show
 it; ingest will run it on every mzML file.
@@ -230,7 +238,7 @@ v0.2 milestones.
 - `instruments` — unique (vendor, model) tuples.
 - `ontology_terms` — controlled-vocabulary rows (PSI-MS, UO), with
   parent / child for the hierarchy.
-- `raw_files` — one row per ingested file. Stores path, content
+- `raw_files` — one row per ingested file. Stores its managed path, original filename, content
   hash (SHA-256), size, format, instrument, parser_config,
   acquired_at, ingested_at. `content_hash` is unique.
 - `file_metadata` — EAV table for the metadata fields. Three typed
@@ -263,18 +271,50 @@ or a `.env` file. See `src/labdata/config/settings.py` for the schema.
 | Variable | Default | Description |
 |---|---|---|
 | `LABDATA_DATABASE_URL` | `postgresql+psycopg://labdata:labdata@localhost:5433/labdata` | SQLAlchemy URL |
-| `LABDATA_STORAGE_ROOT` | `/var/lib/labdata/files` | Where raw files live |
+| `LABDATA_STORAGE_ROOT` | `/var/lib/labdata/files` | Managed content-addressed raw-file archive |
 | `LABDATA_CONFIGS_DIR` | `./configs` | Parser + ontology configs |
 | `LABDATA_WEB_HOST` | `0.0.0.0` | Web server host |
 | `LABDATA_WEB_PORT` | `8000` | Web server port |
+| `LABDATA_WEB_API_KEY` | unset | Shared bearer/API key required by the web app |
+| `LABDATA_ALLOW_ANONYMOUS` | `false` | Explicitly permit unauthenticated local access |
 | `LABDATA_LOG_LEVEL` | `INFO` | Root log level |
+
+### Web access
+
+Web access is denied at startup unless `LABDATA_WEB_API_KEY` is configured or
+anonymous mode is explicitly enabled. Clients can send the key as
+`Authorization: Bearer <key>` or `X-API-Key: <key>`. The bundled Compose file
+enables anonymous access for its local demo; remove that setting and inject a
+secret key before exposing the service. This shared-key boundary protects the
+whole catalog. A multi-tenant deployment should replace it with its identity
+provider and enforce project membership at the same middleware boundary.
 
 ## Development
 
 ```bash
-pytest                              # 114 tests
-ruff check                          # lint
+docker compose exec postgres createdb -U labdata labdata_test  # once for an existing volume
+docker compose exec -T \
+  -e LABDATA_DATABASE_URL=postgresql+psycopg://labdata:labdata@postgres:5432/labdata_test \
+  app alembic upgrade head
+docker compose exec -T \
+  -e LABDATA_DATABASE_URL=postgresql+psycopg://labdata:labdata@postgres:5432/labdata_test \
+  app labdata ontology load
+pytest
+pytest -m "not integration"          # fast parser/config unit tier, no PostgreSQL
+ruff check
+mypy
 ```
+
+Use `pip install -c constraints.txt -e ".[dev]"` when reproducing the exact
+tested dependency set. See `docs/operations.md` for deployment, migration, and
+backup/restore guidance.
+
+Fresh Docker volumes create `labdata_test` automatically. The test suite uses
+that database by default and refuses to run its destructive cleanup fixtures
+against a database whose name does not end in `_test`. Set
+`LABDATA_TEST_DATABASE_URL` to override the connection. The
+`LABDATA_ALLOW_UNSAFE_TEST_DATABASE=1` escape hatch is intended only for
+explicitly disposable CI environments.
 
 ### Project layout
 

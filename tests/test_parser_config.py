@@ -1,6 +1,8 @@
 """Tests for parser_config schema and loader."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from labdata.parser_config.loader import load_config, load_configs_from_dir
@@ -8,7 +10,10 @@ from labdata.parser_config.schema import (
     DetectionRules,
     FieldExtraction,
     FieldType,
+    ParserConfigSpec,
 )
+from labdata.parsers.base import ParserError
+from labdata.parsers.text_parser import TextParser
 
 
 def test_detection_matches_extension():
@@ -73,3 +78,18 @@ def test_load_configs_from_dir(project_root):
         pytest.skip("no parser configs present")
     configs = load_configs_from_dir(parser_dir)
     assert "mzml_default" in configs
+
+
+def test_parser_enforces_configured_size_limit(tmp_path: Path):
+    source = tmp_path / "oversize.txt"
+    source.write_text("1234")
+    config = ParserConfigSpec(
+        id="limited",
+        format="text",
+        format_parser="text",
+        detection=DetectionRules(max_size_bytes=3),
+        fields=[FieldExtraction(key="number", regex=r"(\d+)")],
+    )
+
+    with pytest.raises(ParserError, match="exceeds configured parser limit"):
+        TextParser().extract(source, config)

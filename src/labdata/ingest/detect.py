@@ -17,6 +17,9 @@ def find_matching_config(
     except OSError:
         return None
     for spec in configs.values():
+        limit = spec.detection.max_size_bytes
+        if limit is not None and path.stat().st_size > limit:
+            continue
         if spec.detection.matches(
             path=str(path), content_head=head, content_type=None
         ):

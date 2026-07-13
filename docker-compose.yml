@@ -7,6 +7,7 @@ services:
       POSTGRES_DB: labdata
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init-test-db.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
     ports:
       - "5433:5432"
     healthcheck:
@@ -15,7 +16,7 @@ services:
       timeout: 5s
       retries: 10
 
-  app:
+  migrate:
     build: .
     depends_on:
       postgres:
@@ -24,16 +25,29 @@ services:
       LABDATA_DATABASE_URL: postgresql+psycopg://labdata:labdata@postgres:5432/labdata
       LABDATA_STORAGE_ROOT: /var/lib/labdata/files
       LABDATA_CONFIGS_DIR: /app/configs
+      # Local demo setting. Configure LABDATA_WEB_API_KEY and remove this in deployment.
+      LABDATA_ALLOW_ANONYMOUS: "true"
+    command: >
+      sh -c "alembic upgrade head &&
+             labdata ontology load"
+
+  app:
+    build: .
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      LABDATA_DATABASE_URL: postgresql+psycopg://labdata:labdata@postgres:5432/labdata
+      LABDATA_STORAGE_ROOT: /var/lib/labdata/files
+      LABDATA_CONFIGS_DIR: /app/configs
+      # Local demo setting. Configure LABDATA_WEB_API_KEY and remove this in deployment.
+      LABDATA_ALLOW_ANONYMOUS: "true"
     volumes:
       - labdata_files:/var/lib/labdata/files
-      - ./configs:/app/configs
+      - ./configs:/app/configs:ro
       - ./tests/fixtures:/app/tests/fixtures:ro
     ports:
       - "8000:8000"
-    command: >
-      sh -c "alembic upgrade head &&
-             labdata ontology load &&
-             uvicorn labdata.web.app:create_app --factory --host 0.0.0.0 --port 8000"
 
 volumes:
   pgdata:

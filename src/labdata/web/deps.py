@@ -2,9 +2,13 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from fastapi.templating import Jinja2Templates
+
+from labdata.db.models import RawFile
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 STATIC_DIR = Path(__file__).parent / "static"
@@ -12,7 +16,7 @@ STATIC_DIR = Path(__file__).parent / "static"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
 
-def _format_dt(value, fmt: str = "%Y-%m-%d %H:%M") -> str:
+def _format_dt(value: datetime | None, fmt: str = "%Y-%m-%d %H:%M") -> str:
     if value is None:
         return ""
     return value.strftime(fmt)
@@ -24,14 +28,14 @@ def _short_hash(value: str | None, length: int = 12) -> str:
     return value[:length]
 
 
-def _headline_for_file(file) -> str:
+def _headline_for_file(file: RawFile) -> str:
     """Pick the most informative headline for a file (see search route)."""
     from labdata.web.routes.search import _headline_for
 
     return _headline_for(file)
 
 
-def _pretty_json(value) -> str:
+def _pretty_json(value: Any) -> str:
     if value is None:
         return ""
     return json.dumps(value, indent=2, default=str, sort_keys=True)
