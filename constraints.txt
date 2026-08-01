@@ -8,7 +8,7 @@ ast-serialize==0.6.0
 certifi==2026.6.17
 cftime==1.6.5
 click==8.4.2
-fastapi==0.139.0
+fastapi==0.141.1
 greenlet==3.5.3
 h11==0.16.0
 httpcore==1.0.9
