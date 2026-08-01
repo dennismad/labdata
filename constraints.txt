@@ -1,7 +1,7 @@
 # Reproducible Python 3.13 application and development environment.
 # Refresh deliberately after testing dependency updates.
 alembic==1.18.5
-annotated-doc==0.0.4
+annotated-doc==0.0.5
 annotated-types==0.7.0
 anyio==4.14.1
 ast-serialize==0.6.0
